@@ -143,8 +143,8 @@ export const projects: Project[] = [
         tr: 'Paylaşım, klasörü imzalı bir sürüm olarak kaydeder. Dosyalar BLAKE3 ile doğrulanan 4 MiB’lık parçalara bölünür; küçük bir değişiklikte yalnızca değişen kısım gider ve yarıda kalan indirme kaldığı yerden sürer. Bir şey değiştirilmeden önce iş arkadaşı hangi dosyaların değişeceğini görür ve eski dosyalar yedek olarak saklanır. Otomatik birleştirme yoktur: iki taraf da değiştirdiyse uygulama hangi sürümün kalacağını sorar. CI, frontend’in tip kontrolünü yapar; Windows’ta rustfmt ve clippy çalıştırır.',
       },
       status: {
-        en: 'Early preview 0.1.0: sharing has been checked live on one network; separate networks have had little live testing.',
-        tr: 'Erken önizleme 0.1.0: paylaşım tek bir ağda canlı olarak denendi; farklı ağlarda henüz az test edildi.',
+        en: 'Early preview 0.1.0: data has been transferred between remote computers; large transfers (around 5 GB) have not been tried yet.',
+        tr: 'Erken önizleme 0.1.0: uzaktaki bilgisayarlar arasında veri aktarıldı; 5 GB gibi büyük bir aktarım henüz denenmedi.',
       },
     },
     tags: ['Rust', 'Tauri 2', 'React', 'TypeScript', 'VST3', 'BLAKE3'],
