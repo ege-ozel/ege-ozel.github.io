@@ -4,6 +4,7 @@ import { createT } from '../i18n';
 import type { Locale } from '../types';
 import { ExternalLink } from './ExternalLink';
 import { linkLabel } from './ProjectCard';
+import { TryIt } from './TryIt';
 
 export function MoreWork({ locale }: { locale: Locale }) {
   const t = createT(locale);
@@ -27,6 +28,7 @@ export function MoreWork({ locale }: { locale: Locale }) {
               </li>
             ))}
           </ul>
+            <TryIt project={project} locale={locale} />
         </li>
       ))}
     </ul>

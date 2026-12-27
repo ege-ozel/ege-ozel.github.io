@@ -4,6 +4,7 @@ import { cssVars } from '../css';
 import type { LinkKind, Locale, Project } from '../types';
 import { ExternalLink } from './ExternalLink';
 import { ProjectMedia } from './ProjectMedia';
+import { TryIt } from './TryIt';
 
 export const linkLabel: Record<LinkKind, UiKey> = {
   demo: 'link.demo',
@@ -70,6 +71,7 @@ export function ProjectCard({ project, locale, eager }: Props) {
             {t('link.app')}: {t('link.signIn')}
           </p>
         )}
+        <TryIt project={project} locale={locale} />
         {project.notes && (
           <details className="notes">
             <summary>{t('card.notes')}</summary>
