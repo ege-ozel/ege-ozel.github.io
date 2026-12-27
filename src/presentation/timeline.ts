@@ -1,0 +1,62 @@
+/** Times are in seconds. The player, the video capture and the sound all read this file. */
+export type SceneId = 'closer' | 'sketch' | 'grocery' | 'trackmesh' | 'chronobeat' | 'click' | 'finale';
+
+export interface Scene {
+  id: SceneId;
+  start: number;
+  end: number;
+  /** The moment of the approved still frame, also shown when motion is reduced. */
+  hold: number;
+}
+
+export const DURATION = 60;
+
+export const scenes: readonly Scene[] = [
+  { id: 'closer', start: 0, end: 5, hold: 3 },
+  { id: 'sketch', start: 5, end: 14, hold: 10 },
+  { id: 'grocery', start: 14, end: 24, hold: 20 },
+  { id: 'trackmesh', start: 24, end: 40, hold: 36.35 },
+  { id: 'chronobeat', start: 40, end: 49, hold: 45 },
+  { id: 'click', start: 49, end: 53, hold: 51 },
+  { id: 'finale', start: 53, end: DURATION, hold: 58.5 },
+];
+
+export function sceneAt(t: number): Scene {
+  return scenes.find((s) => t < s.end) ?? scenes.at(-1)!;
+}
+
+/** 0 before `from`, 1 after `to`, smooth in between. */
+export function ramp(t: number, from: number, to: number): number {
+  const x = Math.min(1, Math.max(0, (t - from) / (to - from)));
+  return x * x * (3 - 2 * x);
+}
+
+/** The metronome runs at 120 BPM from here, 16 beats. */
+export const BEAT_START = 41;
+export const BPM = 120;
+const BEATS = 16;
+/** The cursor presses the book. */
+export const CLICK_AT = 50.4;
+
+export type SoundId = 'pencil' | 'page' | 'chunk' | 'seal' | 'beat' | 'accent' | 'click';
+export interface Cue {
+  at: number;
+  sound: SoundId;
+}
+
+const beats: Cue[] = Array.from({ length: BEATS }, (_, i) => ({
+  at: BEAT_START + (i * 60) / BPM,
+  sound: i % 4 === 0 ? 'accent' : 'beat',
+}));
+
+export const cues: readonly Cue[] = [
+  ...[0.8, 2.4, 5.4, 7, 8.6, 10.2].map((at): Cue => ({ at, sound: 'pencil' })),
+  { at: 24, sound: 'page' },
+  ...[28.6, 29.2, 29.8, 30.4, 31, 31.6].map((at): Cue => ({ at, sound: 'chunk' })),
+  { at: 35, sound: 'seal' },
+  { at: 37.4, sound: 'chunk' },
+  { at: 39.8, sound: 'page' },
+  ...beats,
+  { at: CLICK_AT, sound: 'click' },
+  { at: 53, sound: 'page' },
+];

@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest';
+import { lightAt } from '../src/presentation/light';
+import { reduce } from '../src/presentation/player';
+import { createGovernor } from '../src/presentation/quality';
+import { CHUNK_MIB, CHUNKS, FILE_MIB, shareAt, shareState, timeForShare } from '../src/presentation/share';
+import { cues, DURATION, ramp, sceneAt, scenes } from '../src/presentation/timeline';
+
+describe('timeline', () => {
+  it('fills the minute without gaps', () => {
+    expect(scenes.map((s) => [s.id, s.start, s.end])).toEqual([
+      ['closer', 0, 5], ['sketch', 5, 14], ['grocery', 14, 24], ['trackmesh', 24, 40],
+      ['chronobeat', 40, 49], ['click', 49, 53], ['finale', 53, DURATION],
+    ]);
+    expect(scenes.map((s) => s.hold)).toEqual([3, 10, 20, 36.35, 45, 51, 58.5]);
+    expect(sceneAt(24).id).toBe('trackmesh');
+    expect(sceneAt(60).id).toBe('finale');
+  });
+
+  it('eases between two moments and stays flat outside them', () => {
+    expect([ramp(1, 2, 4), ramp(3, 2, 4), ramp(9, 2, 4)]).toEqual([0, 0.5, 1]);
+  });
+
+  it('beats at 120 BPM and stops before the click', () => {
+    const beats = cues.filter((c) => c.sound === 'beat' || c.sound === 'accent').map((c) => c.at);
+    expect(beats[0]).toBe(41);
+    expect(beats.at(-1)).toBe(48.5);
+    beats.slice(1).forEach((at, i) => expect(at - beats[i]!).toBeCloseTo(0.5));
+  });
+
+  it('lists the sounds in the order they play', () => {
+    expect(cues.map((c) => c.at)).toEqual(cues.map((c) => c.at).sort((a, b) => a - b));
+  });
+});
+
+describe('TrackMesh model', () => {
+  it('sends one 4 MiB chunk of a 96 MiB example', () => {
+    expect(CHUNKS * CHUNK_MIB).toBe(FILE_MIB);
+    expect([0.1, 0.3, 0.5, 0.65, 0.775, 0.95].map((p) => shareState(p).step)).toEqual([
+      'folder', 'chunks', 'changed', 'signed', 'sending', 'review',
+    ]);
+    expect(shareState(0.6).sentMiB).toBe(0);
+    expect(shareState(0.9)).toMatchObject({ sentMiB: 4, staying: 23, travel: 1 });
+    expect(shareState(0.86).approved).toBe(false);
+    expect(shareState(1).approved).toBe(true);
+  });
+
+  it('turns the slider into time and back', () => {
+    expect(shareAt(25.5)).toBe(0);
+    expect(shareAt(39.5)).toBe(1);
+    expect(shareAt(timeForShare(0.775))).toBeCloseTo(0.775);
+  });
+});
+
+it('follows the colour choreography', () => {
+  const [gold, teal, white] = ['#f3a220', '#69d8cc', '#ffffff'];
+  expect(lightAt(3).right).toBe(gold);
+  expect(lightAt(20).right).toBe(gold);
+  expect(lightAt(36).right).toBe(teal);
+  expect(lightAt(45).right).toBe(gold);
+  expect(lightAt(51).right).toBe(white);
+  expect(lightAt(58.5)).toMatchObject({ left: teal, right: gold });
+  expect(lightAt(40.7).rightPower).toBeLessThan(lightAt(45).rightPower / 2);
+});
+
+describe('player', () => {
+  it('does not jump after a hidden tab', () => {
+    expect(reduce({ t: 10, mode: 'playing' }, { type: 'tick', dt: 30 }).t).toBeCloseTo(10.1);
+  });
+
+  it('explores where it stands and continues from there', () => {
+    const seeked = reduce(reduce({ t: 30, mode: 'playing' }, { type: 'explore' }), { type: 'seek', t: 33 });
+    expect(seeked).toEqual({ t: 33, mode: 'exploring' });
+    expect(reduce(seeked, { type: 'tick', dt: 0.05 }).t).toBe(33);
+    expect(reduce(seeked, { type: 'resume' })).toEqual({ t: 33, mode: 'playing' });
+    expect(reduce({ t: 59.99, mode: 'playing' }, { type: 'tick', dt: 0.05 })).toEqual({ t: 60, mode: 'ended' });
+  });
+
+  it('steps between scenes, stops at both ends and replays', () => {
+    expect(reduce({ t: 20, mode: 'playing' }, { type: 'next' })).toEqual({ t: 24, mode: 'playing' });
+    expect(reduce({ t: 20, mode: 'paused' }, { type: 'previous' })).toEqual({ t: 5, mode: 'paused' });
+    expect(reduce({ t: 2, mode: 'paused' }, { type: 'previous' }).t).toBe(0);
+    expect(reduce({ t: 58, mode: 'playing' }, { type: 'next' })).toEqual({ t: 60, mode: 'ended' });
+    expect(reduce({ t: 60, mode: 'ended' }, { type: 'toggle' })).toEqual({ t: 0, mode: 'playing' });
+    expect(reduce({ t: 60, mode: 'ended' }, { type: 'previous' })).toEqual({ t: 49, mode: 'paused' });
+    expect(reduce({ t: 5, mode: 'playing' }, { type: 'toggle' }).mode).toBe('paused');
+  });
+});
+
+it('lowers quality after two slow seconds, then offers the video', () => {
+  const g = createGovernor('high');
+  const slow = () => {
+    let last;
+    for (let ms = 0; ms <= 2000; ms += 30) last = g.frame(30);
+    return last;
+  };
+  expect(g.frame(200)).toBe('high'); // one hitch does not count
+  expect([slow(), slow(), slow()]).toEqual(['medium', 'low', 'video']);
+});
