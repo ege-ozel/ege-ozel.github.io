@@ -1,0 +1,49 @@
+/* The written presentation page (/presentation/). It shares the case study's layout and roles
+   (case.css); the live scene brings its own styles (src/presentation/overlay.css). */
+.pres-cover {
+  display: grid;
+  gap: var(--s-4);
+  padding: var(--s-7) 0 var(--s-6);
+}
+
+.pres-picture {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
+}
+
+.pres-cover .pres-picture {
+  margin-top: var(--s-3);
+}
+
+.pres [hidden] {
+  display: none;
+}
+
+/* On phones the picture leads each product; on wide screens it takes the larger column. */
+.pres-product {
+  display: grid;
+  gap: var(--s-4);
+  padding-bottom: var(--s-6);
+}
+
+.pres-product__text {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: var(--s-3);
+  max-width: var(--measure);
+}
+
+.pres-steps {
+  list-style: decimal;
+}
+
+@media (min-width: 900px) {
+  .pres-product {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    column-gap: var(--s-7);
+  }
+}

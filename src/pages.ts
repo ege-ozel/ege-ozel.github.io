@@ -1,15 +1,16 @@
 import type { Locale } from './types';
 
-/** Every prerendered page. `home` is the portfolio, the others are case studies. */
-export type PageId = 'home' | 'grocery';
-export const pageIds: readonly PageId[] = ['home', 'grocery'];
+/** Every prerendered page: the portfolio, the Grocery case study and the one-minute presentation. */
+export type PageId = 'home' | 'grocery' | 'presentation';
+export const pageIds: readonly PageId[] = ['home', 'grocery', 'presentation'];
 
 export function isPageId(value: unknown): value is PageId {
-  return value === 'home' || value === 'grocery';
+  return pageIds.includes(value as PageId);
 }
 
-/** "/" and "/tr/" for the portfolio, "/projects/grocery/" and "/tr/projects/grocery/" for the case study. */
+/** "/", "/projects/grocery/" and "/presentation/"; Turkish pages sit under "/tr". */
 export function pagePath(page: PageId, locale: Locale): string {
   const prefix = locale === 'en' ? '' : `/${locale}`;
-  return page === 'home' ? `${prefix}/` : `${prefix}/projects/${page}/`;
+  if (page === 'home') return `${prefix}/`;
+  return page === 'grocery' ? `${prefix}/projects/grocery/` : `${prefix}/${page}/`;
 }

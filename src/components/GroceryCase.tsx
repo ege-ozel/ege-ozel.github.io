@@ -16,11 +16,11 @@ import type { ReactNode } from 'react';
 import { profile } from '../data/profile';
 import { createT } from '../i18n';
 import { pagePath } from '../pages';
-import { locales, type Locale } from '../types';
+import type { Locale } from '../types';
 import { ExternalLink } from './ExternalLink';
 import { Icon } from './Icon';
+import { PageTop } from './PageTop';
 import { Shot } from './Shot';
-import { ThemeSwitch } from './ThemeSwitch';
 
 const TOTAL = decisionStatus.reduce((sum, s) => sum + s.count, 0);
 
@@ -45,30 +45,7 @@ export function GroceryCase({ locale }: { locale: Locale }) {
       <a className="skip" href="#case">
         {t('case.skip')}
       </a>
-      <header className="cs-top">
-        <a className="cs-top__home" href={pagePath('home', locale)}>
-          <Icon name="arrowLeft" />
-          <span className="cs-top__name">{profile.name} · </span>
-          {t('case.back')}
-        </a>
-        <div className="prefs">
-          <ThemeSwitch locale={locale} />
-          <nav className="lang switch" aria-label={t('lang.label')}>
-            <span className="switch__pill" aria-hidden="true" />
-            {locales.map((code) => (
-              <a
-                key={code}
-                href={pagePath('grocery', code)}
-                hrefLang={code}
-                lang={code}
-                aria-current={code === locale ? 'page' : undefined}
-              >
-                {code.toUpperCase()}
-              </a>
-            ))}
-          </nav>
-        </div>
-      </header>
+      <PageTop locale={locale} page="grocery" />
 
       <main id="case" className="cs-main" tabIndex={-1}>
         <section className="cs-hero" aria-labelledby="case-title">

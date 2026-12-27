@@ -1,5 +1,3 @@
-import type { PageId } from './pages';
-
 export type Locale = 'en' | 'tr';
 export const locales: readonly Locale[] = ['en', 'tr'];
 
@@ -37,7 +35,7 @@ export interface Project {
   video?: string;
   links: ProjectLink[];
   /** The project's own case-study page, if it has one. */
-  caseStudy?: Exclude<PageId, 'home'>;
+  caseStudy?: 'grocery';
 }
 
 /** A figure in the header, such as "2 years". */

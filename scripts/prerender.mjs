@@ -1,6 +1,7 @@
 // Writes every page in both languages from the client template and the SSR bundle:
 // dist/index.html and dist/tr/index.html (portfolio), dist/projects/grocery/index.html and
-// dist/tr/projects/grocery/index.html (Grocery case study). Runs as the last step of `npm run build`.
+// dist/tr/projects/grocery/index.html (Grocery case study), dist/presentation/index.html and
+// dist/tr/presentation/index.html (one-minute presentation). Runs as the last step of `npm run build`.
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -17,7 +18,7 @@ const escapeAttr = (value) =>
 
 const locales = ['en', 'tr'];
 const prefix = (locale) => (locale === 'en' ? '' : `/${locale}`);
-/** Keep in step with src/pages.ts. Both pages share the theme set in index.html. */
+/** Keep in step with src/pages.ts. All pages share the theme set in index.html. */
 const pages = {
   home: { path: (l) => `${prefix(l)}/`, og: '/og.png', type: 'website' },
   grocery: {
@@ -25,6 +26,7 @@ const pages = {
     og: '/og-grocery.png',
     type: 'article',
   },
+  presentation: { path: (l) => `${prefix(l)}/presentation/`, og: '/og.png', type: 'website' },
 };
 
 // Preload the Latin and Latin Extended (Turkish letters) Geist files so the text does not

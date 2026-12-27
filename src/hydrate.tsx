@@ -8,7 +8,7 @@ import type { Locale } from './types';
 
 export function start(container: HTMLElement, prerendered: boolean): void {
   // Built pages carry their locale in <html lang> and their page in <html data-page>; the dev
-  // server serves index.html for every path, so there the path (/tr/, /projects/grocery/) or
+  // server serves index.html for every path, so there the path (/tr/, /projects/grocery/, /presentation/) or
   // ?lang=tr and ?page=grocery pick them.
   const html = document.documentElement;
   const query = new URLSearchParams(location.search);
@@ -16,7 +16,7 @@ export function start(container: HTMLElement, prerendered: boolean): void {
   const projects = segments.indexOf('projects');
   const requested = prerendered ? html.lang : (query.get('lang') ?? segments[0]);
   const locale: Locale = isLocale(requested) ? requested : 'en';
-  const requestedPage = prerendered ? html.dataset.page : (query.get('page') ?? (projects >= 0 ? segments[projects + 1] : null));
+  const requestedPage = prerendered ? html.dataset.page : (query.get('page') ?? (projects >= 0 ? segments[projects + 1] : segments.at(-1)));
   const page = isPageId(requestedPage) ? requestedPage : 'home';
   html.dataset.page = page;
   html.lang = locale;
@@ -25,6 +25,13 @@ export function start(container: HTMLElement, prerendered: boolean): void {
     // The built case study is static and never gets here; this is only the dev-server preview.
     void import('./components/GroceryCase').then(({ GroceryCase }) => {
       createRoot(container).render(<GroceryCase locale={locale} />);
+    });
+    return;
+  }
+  if (page === 'presentation') {
+    // Static as well; dev server only. The buttons are wired by src/presentation/boot.ts.
+    void import('./components/PresentationPage').then(({ PresentationPage }) => {
+      createRoot(container).render(<PresentationPage locale={locale} />);
     });
     return;
   }
