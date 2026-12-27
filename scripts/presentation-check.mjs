@@ -329,6 +329,66 @@ check('TrackMesh follows its slider', async ({ open, fail }) => {
   if (errors.length) fail(`console errors: ${errors.join(' | ')}`);
 });
 
+for (const touch of [false, true]) {
+  check(`TrackMesh drop with ${touch ? 'touch' : 'mouse'}`, async ({ open, fail }) => {
+    const { page, context, errors } = await open(paths.en, touch ? viewports.phone : viewports.desktop, { hasTouch: touch, isMobile: touch });
+    await start(page);
+    await goTo(page, 'trackmesh');
+    await drag(page, 'share', 0.6);
+    const part = page.locator('.ov-part');
+    const session = touch ? await context.newCDPSession(page) : null;
+    const center = async (node) => {
+      const { x, y, width, height } = await node.boundingBox();
+      if (width < 40 || height < 40) fail('target below 40px');
+      return { x: x + width / 2, y: y + height / 2 };
+    };
+    for (const success of [false, true]) {
+      await part.waitFor();
+      const startAt = await center(part);
+      if (session) await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [startAt] });
+      else {
+        await page.mouse.move(startAt.x, startAt.y);
+        await page.mouse.down();
+      }
+      const target = await center(page.locator('.ov-target'));
+      const end = success ? target : { x: 10, y: 10 };
+      if (session) {
+        await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [end] });
+        await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      } else {
+        await page.mouse.move(end.x, end.y, { steps: 5 });
+        await page.mouse.up();
+      }
+      const value = await page.locator('[data-control="share"]').inputValue();
+      if (Number(value) !== (success ? 1 : 0.6)) fail(`drop ended at ${value}`);
+      if ((await now(page)).mode !== 'exploring') fail('the clock kept running');
+    }
+    if (errors.length) fail(errors.join(' | '));
+  });
+}
+
+check('Chronobeat mode controls and Continue', async ({ open, fail }) => {
+  const { page, errors } = await open(paths.tr, viewports.phone, { hasTouch: true, isMobile: true });
+  await start(page);
+  await goTo(page, 'chronobeat');
+  const tabs = page.locator('.ov-modes button');
+  if ((await tabs.allTextContents()).join() !== 'Daire,Çizgi,Poli,Davul') fail('wrong mode names');
+  for (const mode of ['line', 'poly', 'drums', 'circle']) {
+    const tab = page.locator(`button[data-display="${mode}"]`);
+    await tab.tap();
+    if (await tab.getAttribute('aria-pressed') !== 'true') fail(`${mode} is not selected`);
+    if (mode === 'poly') {
+      await page.locator('[data-rhythm="A"]').selectOption('5');
+      await page.locator('[data-rhythm="B"]').selectOption('7');
+    }
+    if ((await now(page)).mode !== 'exploring') fail('the clock kept running');
+  }
+  await tabs.last().press('Enter');
+  await page.locator('[data-control="resume"]').tap();
+  if ((await now(page)).mode !== 'playing' || await page.locator('.ov-modes').isVisible()) fail('Continue did not restore the story');
+  if (errors.length) fail(errors.join(' | '));
+});
+
 check('changing the tempo', async ({ open, fail }) => {
   const { page } = await open(paths.en, viewports.desktop);
   await start(page);

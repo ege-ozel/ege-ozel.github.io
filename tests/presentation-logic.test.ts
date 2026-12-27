@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { lightAt } from '../src/presentation/light';
 import { reduce } from '../src/presentation/player';
 import { createGovernor } from '../src/presentation/quality';
-import { CHUNK_MIB, CHUNKS, FILE_MIB, shareAt, shareState, timeForShare } from '../src/presentation/share';
+import { CHUNK_MIB, CHUNKS, FILE_MIB, shareAt, shareState, timeForShare, dropShare } from '../src/presentation/share';
+import { rhythmAt, rhythmCues } from '../src/presentation/rhythm';
 import { cues, DURATION, ramp, sceneAt, scenes } from '../src/presentation/timeline';
 
 describe('timeline', () => {
@@ -34,6 +35,15 @@ describe('timeline', () => {
 });
 
 describe('TrackMesh model', () => {
+  it('only sends the changed part inside Studio B, including its edges', () => {
+    const b = { x: 100, y: 50, w: 80, h: 60 };
+    for (const point of [{ x: 100, y: 50 }, { x: 180, y: 110 }]) {
+      expect(shareState(dropShare(point, b))).toMatchObject({ travel: 1, sentMiB: 4, staying: 23 });
+    }
+    for (const point of [{ x: 99, y: 80 }, { x: 150, y: 111 }, null]) {
+      expect(shareState(dropShare(point, b))).toMatchObject({ travel: 0, sentMiB: 0, staying: 23, tint: 1 });
+    }
+  });
   it('sends one 4 MiB chunk of a 96 MiB example', () => {
     expect(CHUNKS * CHUNK_MIB).toBe(FILE_MIB);
     expect([0.1, 0.3, 0.5, 0.65, 0.775, 0.95].map((p) => shareState(p).step)).toEqual([
@@ -49,6 +59,27 @@ describe('TrackMesh model', () => {
     expect(shareAt(25.5)).toBe(0);
     expect(shareAt(39.5)).toBe(1);
     expect(shareAt(timeForShare(0.775))).toBeCloseTo(0.775);
+  });
+});
+
+describe('Chronobeat modes', () => {
+  it('shares a four-beat cycle between two independent grids, including simultaneous hits', () => {
+    const layers = rhythmAt('poly', [3, 4]);
+    const hits = rhythmCues(layers, 0, 4);
+    expect(hits.filter(h => h.sound === 'high').map(h => h.at)).toEqual([0, 4 / 3, 8 / 3]);
+    expect(hits.filter(h => h.sound === 'low').map(h => h.at)).toEqual([0, 1, 2, 3]);
+    expect([...rhythmCues(layers, 0, 2), ...rhythmCues(layers, 2, 4)]).toEqual(hits);
+    expect(rhythmCues(rhythmAt('poly', [16, 2]), 0, 4)).toHaveLength(18);
+  });
+
+  it('keeps the standard beat for Line and Circle and plays the Rock steps for Drums', () => {
+    const standard = rhythmCues(rhythmAt('circle', [3, 4]), 0, 4);
+    expect(standard.map(h => h.sound)).toEqual(['high', 'low', 'low', 'low']);
+    expect(rhythmCues(rhythmAt('line', [3, 4]), 0, 4)).toEqual(standard);
+    const rock = rhythmCues(rhythmAt('drums', [3, 4]), 0, 4);
+    expect(rock.filter(h => h.sound === 'kick').map(h => h.at)).toEqual([0, 2, 2.5]);
+    expect(rock.filter(h => h.sound === 'snare').map(h => h.at)).toEqual([1, 3]);
+    expect(rock.filter(h => h.sound === 'hat')).toHaveLength(8);
   });
 });
 

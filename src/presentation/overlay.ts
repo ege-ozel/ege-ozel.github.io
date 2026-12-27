@@ -2,13 +2,16 @@ import type { Locale } from '../types';
 import { copy } from './copy';
 import './overlay.css';
 import type { Action, PlayerState } from './player';
-import { CHANGED, CHUNKS, shareAt, shareState, timeForShare } from './share';
+import { CHANGED, CHUNKS, dropShare, shareAt, shareState, timeForShare, type Point, type Transfer } from './share';
+import { modes, type Display, type Ratio } from './rhythm';
 import { beatAt, DRAW_FROM, DRAW_TO, ramp, type SceneId, sceneAt, scenes } from './timeline';
 import type { Hotspot, Label, View } from './view';
 
 export interface Handlers {
   dispatch(action: Action): void;
   setBpm(bpm: number): void;
+  setDisplay(display: Display, ratio?: Ratio): void;
+  setDrag(point: Point): void;
   setFront(front: 0 | 1 | 2): void;
   /** The project link under the pointer or the focus; null when it leaves. */
   setHover(id: string | null): void;
@@ -18,7 +21,7 @@ export interface Handlers {
 }
 
 export interface Overlay {
-  update(state: PlayerState, view: View, hotspots: Hotspot[], labels: Label[]): void;
+  update(state: PlayerState, view: View, hotspots: Hotspot[], labels: Label[], transfer: Transfer | null): void;
   /** Says the scene is slow here; the video is offered next to it. */
   showSlow(): void;
   dispose(): void;
@@ -121,7 +124,65 @@ export function createOverlay(root: HTMLElement, locale: Locale, handlers: Handl
   const share = slider('share', c.sharing, 0, 1, 0.005, (v) => seekTo(timeForShare(v)));
   const tempo = slider('tempo', c.tempo, 60, 180, 1, handlers.setBpm);
   const tempoValue = el('output', { class: 'ov-value' });
+  const modeButton = el('button', { type: 'button', class: 'ov-tempo', 'aria-label': c.modes, title: c.modes, 'aria-controls': 'ov-modes' });
+  const tempoTitle = el('p', {}, c.tempo);
+  const tabs = modes.map(mode => {
+    const tab = el('button', { type: 'button', class: 'ov-tab', 'data-display': mode }, c[mode]);
+    tab.addEventListener('click', () => handlers.setDisplay(mode));
+    return tab;
+  });
+  const bar = el('div', { id: 'ov-modes', class: 'ov-modes', role: 'group', 'aria-label': c.modes, hidden: '' }, ...tabs);
+  const counts = ['A', 'B'].map(name => {
+    const select = el('select', { 'aria-label': `${c.rhythm} ${name}`, 'data-rhythm': name });
+    for (let n = 2; n <= 16; n++) select.append(el('option', { value: String(n) }, String(n)));
+    select.addEventListener('change', () => {
+      const ratio: [number, number] = [Number(counts[0]!.value), Number(counts[1]!.value)];
+      handlers.setDisplay('poly', ratio);
+    });
+    return select;
+  });
+  const poly = el('div', { class: 'ov-poly', hidden: '' }, 'A', counts[0]!, 'B', counts[1]!);
+  const reveal = () => {
+    if (bar.hidden) handlers.setDisplay('circle');
+  };
+  modeButton.addEventListener('pointerdown', reveal);
+  modeButton.addEventListener('click', () => {
+    reveal();
+    tabs.find(tab => tab.getAttribute('aria-pressed') === 'true')?.focus();
+  });
+  tempo.addEventListener('pointerdown', reveal);
+  tempo.addEventListener('focus', reveal);
   const shareTitle = el('p', { class: 'ov-panel__title' });
+  const part = el('button', { type: 'button', class: 'ov-part', 'data-control': 'part', 'aria-label': c.sendPart, title: c.movePart, hidden: '' });
+  const target = el('div', { class: 'ov-target', hidden: '' });
+  let transfer: Transfer | null = null;
+  let pointerId: number | null = null;
+  const point = (event: PointerEvent) => ({ x: event.clientX, y: event.clientY });
+  part.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || pointerId !== null || !transfer) return;
+    event.preventDefault();
+    pointerId = event.pointerId;
+    part.setPointerCapture(pointerId);
+    handlers.setDrag(point(event));
+    announce.textContent = c.movePart;
+  });
+  part.addEventListener('pointermove', event => {
+    if (event.pointerId === pointerId) handlers.setDrag(point(event));
+  });
+  const finish = (event: PointerEvent) => {
+    if (event.pointerId !== pointerId || !transfer) return;
+    pointerId = null;
+    const p = dropShare(event.type === 'pointerup' ? point(event) : null, transfer.studio);
+    seekTo(timeForShare(p));
+    announce.textContent = p === 1 ? c.delivered : c.returned;
+  };
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) part.addEventListener(type, finish);
+  part.addEventListener('click', event => {
+    if (event.detail !== 0 || (event instanceof PointerEvent && event.pointerType)) return;
+    seekTo(timeForShare(1));
+    share.focus();
+    announce.textContent = c.delivered;
+  });
   const cells = Array.from({ length: CHUNKS }, () => el('i'));
   const screens = ([[c.screenList, 0], [c.screenPlan, 1], [c.screenSuggestions, 2]] as const).map(([label, front]) => {
     const node = el('button', { type: 'button', class: 'ov-tab', 'data-front': String(front) }, label);
@@ -141,7 +202,7 @@ export function createOverlay(root: HTMLElement, locale: Locale, handlers: Handl
       share,
       el('p', { class: 'ov-note' }, c.trackmeshNote),
     ),
-    panel('chronobeat', head(el('p', {}, c.tempo), tempoValue), tempo),
+    panel('chronobeat', bar, poly, head(tempoTitle, tempoValue, modeButton), tempo),
   ];
 
   const slow = el('div', { class: 'ov-slow', role: 'status', hidden: '' }, el('span', {}, c.slow));
@@ -151,7 +212,7 @@ export function createOverlay(root: HTMLElement, locale: Locale, handlers: Handl
   dismiss.dataset.control = 'dismiss';
   slow.append(toVideo, dismiss);
   const announce = el('p', { class: 'sr-only', 'aria-live': 'polite' });
-  const layer = el('div', { class: 'ov' }, blur, title, labelLayer, linkLayer, ...panels, resume, slow, progress, controls, announce);
+  const layer = el('div', { class: 'ov' }, blur, title, labelLayer, linkLayer, target, part, ...panels, resume, slow, progress, controls, announce);
   root.tabIndex = -1;
   root.append(layer);
   root.focus();
@@ -171,10 +232,10 @@ export function createOverlay(root: HTMLElement, locale: Locale, handlers: Handl
   };
   const setSlider = (input: HTMLInputElement, value: number, text: string) => {
     const at = `${((value - Number(input.min)) / (Number(input.max) - Number(input.min))) * 100}%`;
+    if (changed(input.dataset.control! + '-text', text)) input.setAttribute('aria-valuetext', text);
     if (!changed(input.dataset.control!, at)) return;
     if (document.activeElement !== input || Math.abs(Number(input.value) - value) > Number(input.step)) input.value = String(value);
     input.style.setProperty('--at', at);
-    input.setAttribute('aria-valuetext', text);
   };
 
   /** Hides a part. Focus inside it goes to the dialog, or the keys would stop working. */
@@ -187,8 +248,24 @@ export function createOverlay(root: HTMLElement, locale: Locale, handlers: Handl
   const linkNodes = new Map<string, HTMLAnchorElement>();
 
   return {
-    update(state, view, hotspots, labels) {
+    update(state, view, hotspots, labels, zones) {
       const scene = sceneAt(state.t);
+      transfer = scene.id === 'trackmesh' ? zones : null;
+      if (!view.drag) pointerId = null;
+      if (!transfer) hide(part);
+      else {
+        if (part.hidden) part.hidden = false;
+        const { x, y, w, h } = transfer.part;
+        const bounds = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
+        if (changed('part', bounds)) part.style.cssText = bounds;
+      }
+      if (changed('dragging', !!view.drag && !!transfer)) target.hidden = !view.drag || !transfer;
+      if (view.drag && transfer) {
+        const { x, y, w, h } = transfer.studio;
+        const bounds = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
+        if (changed('target', bounds)) target.style.cssText = bounds;
+        target.classList.toggle('is-over', dropShare(view.drag, transfer.studio) === 1);
+      }
       if (changed('t', state.t.toFixed(1))) root.dataset.t = state.t.toFixed(1);
       if (changed('scene', scene.id)) {
         root.dataset.scene = scene.id;
@@ -228,13 +305,25 @@ export function createOverlay(root: HTMLElement, locale: Locale, handlers: Handl
         }
       } else if (scene.id === 'trackmesh') {
         const p = shareAt(state.t);
-        const text = stepText(p);
+        const text = view.drag ? c.movePart : stepText(p);
         setSlider(share, p, text);
         if (changed('step', text)) shareTitle.textContent = text;
         const { tint, split } = shareState(p);
         if (changed('split', split > 0.5)) cells.forEach((cell) => cell.classList.toggle('is-on', split > 0.5));
         if (changed('tint', tint > 0.5)) cells[CHANGED]!.classList.toggle('is-changed', tint > 0.5);
       } else if (scene.id === 'chronobeat') {
+        if (changed('bar', state.mode === 'playing')) {
+          if (state.mode === 'playing') hide(bar);
+          else bar.hidden = false;
+          modeButton.setAttribute('aria-expanded', String(!bar.hidden));
+        }
+        if (changed('display', view.display)) {
+          poly.hidden = view.display !== 'poly';
+          tempoTitle.textContent = view.display === 'drums' ? 'Rock' : c.tempo;
+          tabs.forEach(tab => tab.setAttribute('aria-pressed', String(tab.dataset.display === view.display)));
+          root.dataset.display = view.display;
+        }
+        if (changed('ratio', view.ratio)) counts.forEach((input, i) => input.value = String(view.ratio[i]));
         setSlider(tempo, view.bpm, `${view.bpm} BPM`);
         if (changed('bpm', view.bpm)) tempoValue.textContent = `${view.bpm} BPM`;
       }

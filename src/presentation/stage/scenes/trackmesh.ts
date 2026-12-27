@@ -194,7 +194,26 @@ export function createTrackmesh(kit: Kit, text: PresentationCopy): SceneModule {
 
   return {
     group,
-    update({ t }, { upright }) {
+    transfer({ t }, project) {
+      const { share, shown } = stateAt(t);
+      if (shown < 1 || share.tint < 0.5 || share.travel >= 1) return null;
+      const at = project(from.x, from.y, from.z);
+      const edge = project(from.x + SIZE / 2, from.y, from.z);
+      const side = Math.max(40, 2 * (edge.x - at.x));
+      const part = { x: at.x - side / 2, y: at.y - side / 2, w: side, h: side };
+      const corners = [-1, 1].flatMap(x => [-1, 1].map(y => {
+        point.set(x * 3 * STEP, y * 2 * STEP, 0).applyQuaternion(receiver.turn).add(receiver.at);
+        return project(point.x, point.y, point.z);
+      }));
+      const { x, y, z } = receiver.root.position;
+      corners.push(project(x - 0.7, y, z), project(x + 0.7, y, z));
+      const left = Math.min(...corners.map(p => p.x));
+      const top = Math.min(...corners.map(p => p.y));
+      const right = Math.max(...corners.map(p => p.x));
+      const bottom = Math.max(...corners.map(p => p.y));
+      return { part, studio: { x: left, y: top, w: right - left, h: bottom - top } };
+    },
+    update({ t, drag }, { placeAt, upright }) {
       narrow = upright;
       const { share, shown } = stateAt(t);
       group.visible = t > 25.5 && shown > 0.001;
@@ -202,7 +221,7 @@ export function createTrackmesh(kit: Kit, text: PresentationCopy): SceneModule {
       const { split, tint, seal: signed, travel } = share;
       const arrived = travel >= 1;
       for (const s of [sender, receiver]) s.root.scale.set(0.6 + 0.4 * shown, 1, Math.max(0.001, shown));
-      place(sender, split, shown, false);
+      place(sender, split, shown, !!drag);
       place(receiver, split, shown, split > 0.98 && !arrived);
       sender.lit.setX(CHANGED, tint);
       sender.lit.needsUpdate = true;
@@ -210,19 +229,20 @@ export function createTrackmesh(kit: Kit, text: PresentationCopy): SceneModule {
       receiver.lit.needsUpdate = true;
 
       slot.visible = split > 0.98 && !arrived && shown === 1;
-      flying.visible = travel > 0 && !arrived;
+      flying.visible = !!drag || (travel > 0 && !arrived);
       along(travel, flying.position);
+      if (drag) placeAt!(drag, flying.position);
       const lift = Math.sin(Math.PI * travel);
       flying.quaternion.slerpQuaternions(sender.turn, receiver.turn, travel);
       flying.rotateZ(-14 * RAD * lift);
       flying.scale.setScalar(1 + 0.12 * lift);
-      dots.visible = flying.visible;
-      for (let i = 0; i < DOTS; i++) {
+      dots.visible = flying.visible && !drag;
+      for (let i = 0; dots.visible && i < DOTS; i++) {
         const k = 0.06 + (i * (travel - 0.12)) / DOTS;
         size.setScalar(travel > 0.14 ? 0.004 + (0.007 * i) / DOTS : 0);
         dots.setMatrixAt(i, matrix.compose(along(k, point), sender.turn, size));
       }
-      dots.instanceMatrix.needsUpdate = true;
+      if (dots.visible) dots.instanceMatrix.needsUpdate = true;
 
       signature.scale.setScalar(Math.max(0.001, signed * shown * (1 + 0.5 * (1 - signed))));
       const p = shareAt(t);
@@ -234,7 +254,7 @@ export function createTrackmesh(kit: Kit, text: PresentationCopy): SceneModule {
       const agreed = ramp(p, 0.93, 0.98);
       approval.scale.setScalar(Math.max(0.001, agreed * shown * (1 + 0.5 * (1 - agreed))));
     },
-    labels({ t }, project) {
+    labels({ t, drag }, project) {
       const { share, shown } = stateAt(t);
       if (t < 25.5 || shown < 0.01) return [];
       const name = (s: Studio) => project(s.at.x, s.at.y, s.at.z + 0.48);
@@ -242,7 +262,7 @@ export function createTrackmesh(kit: Kit, text: PresentationCopy): SceneModule {
         { id: 'studio-a', text: text.studioA, ...name(sender), opacity: shown },
         { id: 'studio-b', text: text.studioB, ...name(receiver), opacity: shown },
       ];
-      if (share.tint > 0 && share.travel < 1) {
+      if (!drag && share.tint > 0 && share.travel < 1) {
         along(share.travel, point);
         // On a narrow screen the names stand close together; the moving label goes above them.
         out.push({ id: 'changed', text: text.changed, ...project(point.x, point.y, point.z + (narrow ? 0.62 : 0.21)), opacity: share.tint * shown, bright: true } as (typeof out)[number]);

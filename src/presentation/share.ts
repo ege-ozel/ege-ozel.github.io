@@ -10,6 +10,15 @@ export const FILE_MIB = 96;
 /** Index of the changed chunk, row by row in a 6 × 4 grid. */
 export const CHANGED = 9;
 
+export interface Point { x: number; y: number }
+export interface Box extends Point { w: number; h: number }
+export interface Transfer { part: Box; studio: Box }
+
+/** A cancelled gesture or a miss puts the signed part back in A. */
+export function dropShare(point: Point | null, b: Box): number {
+  return point && point.x >= b.x && point.x <= b.x + b.w && point.y >= b.y && point.y <= b.y + b.h ? 1 : 0.6;
+}
+
 export type ShareStep = 'folder' | 'chunks' | 'changed' | 'signed' | 'sending' | 'review';
 
 export interface ShareState {

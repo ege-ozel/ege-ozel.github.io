@@ -235,12 +235,19 @@ async function setUp(
     camera.updateMatrixWorld();
   };
 
+  // Move a part in the plane parallel to the screen at its original depth.
+  const placeAt = (p: { x: number; y: number }, at: Vector3) => {
+    at.project(camera);
+    at.x = 2 * p.x / size.width - 1;
+    at.y = 1 - 2 * p.y / size.height;
+    at.unproject(camera);
+  };
   const update = (next: View) => {
     view = next;
     showBook(book, next.t);
     setLights(next.t);
     place(next);
-    for (const { scene: own, module } of modules) module.update(next, { local: next.t - own.start, upright: camera.aspect < 1 });
+    for (const { scene: own, module } of modules) module.update(next, { local: next.t - own.start, upright: camera.aspect < 1, placeAt });
   };
 
   // Draw every scene once while the loading text shows. Shaders compile and pictures reach the
@@ -300,5 +307,6 @@ async function setUp(
     },
     hotspots: () => (view ? modules.flatMap(({ module }) => module.hotspots?.(view!, project) ?? []) : []),
     labels: () => (view ? modules.flatMap(({ module }) => module.labels?.(view!, project) ?? []) : []),
+    transfer: () => view ? parts.trackmesh!.transfer!(view, project) : null,
   };
 }

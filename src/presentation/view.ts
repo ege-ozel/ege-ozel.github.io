@@ -1,4 +1,6 @@
 import type { Tier } from './quality';
+import type { Point, Transfer } from './share';
+import type { Display, Ratio } from './rhythm';
 import type { PosterName } from './stage/poster';
 
 /** Everything a frame is drawn from. The same view always gives the same picture. */
@@ -7,6 +9,11 @@ export interface View {
   bpm: number;
   /** Seconds since the first beat while the visitor plays with the tempo; null follows the timeline. */
   beatTime: number | null;
+  display: Display;
+  ratio: Ratio;
+  /** The current Poly cycle keeps its original counts until the next downbeat. */
+  cycle: Ratio;
+  drag: Point | null;
   /** The Grocery screen in front: 0 list, 1 meal plan, 2 suggestions. */
   front: 0 | 1 | 2;
   /** How far each Grocery screen is in front, 0 to 1; eased while they change places. */
@@ -18,7 +25,10 @@ export interface View {
   pointer: [number, number];
 }
 
-export const startView: View = { t: 0, bpm: 120, beatTime: null, front: 0, fronts: [1, 0, 0], hover: null, lit: 0, pointer: [0, 0] };
+export const startView: View = {
+  t: 0, bpm: 120, beatTime: null, display: 'circle', ratio: [3, 4], cycle: [3, 4], drag: null,
+  front: 0, fronts: [1, 0, 0], hover: null, lit: 0, pointer: [0, 0],
+};
 
 /** A link that lies over something in the scene, in CSS pixels. */
 export interface Hotspot {
@@ -51,5 +61,6 @@ export interface Stage {
   setTier(tier: Tier): void;
   hotspots(): Hotspot[];
   labels(): Label[];
+  transfer(): Transfer | null;
   dispose(): void;
 }

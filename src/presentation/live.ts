@@ -5,7 +5,9 @@ import { type Action, type PlayerState, reduce } from './player';
 import { createGovernor, type Tier } from './quality';
 import { createStage } from './stage';
 import type { PosterName } from './stage/poster';
-import { beatAt, sceneAt, scenes } from './timeline';
+import { sceneAt, scenes } from './timeline';
+import { timeForShare } from './share';
+import { sameBeat } from './rhythm';
 import { startView, type View } from './view';
 
 declare global {
@@ -20,6 +22,9 @@ declare global {
 /** When the three phones and the dial are fully up, in seconds. */
 const PHONES_STAND = [17.3, 23] as const;
 const DIAL_STANDS = [41, 48.9] as const;
+
+/** Eases towards a value and lands on it, so the camera never stops just short. */
+const follow = (from: number, to: number, ease: number) => (Math.abs(to - from) < 0.002 ? to : from + (to - from) * ease);
 
 /** Runs the scene inside an open dialog: time, input and drawing. */
 export async function openLive(
@@ -46,35 +51,51 @@ export async function openLive(
   let slow = false;
 
   const audio = createAudio();
-  let beatHeard = -1;
   const pointer: [number, number] = [0, 0];
   let hovering: string | null = null;
   // Milliseconds still to draw while nothing plays, so easing settles and an idle scene costs nothing.
   let pending = 0;
   const wake = () => {
-    pending = 1200;
+    pending = 1500;
   };
 
-  const refresh = () => overlay.update(state, view, stage.hotspots(), stage.labels());
+  const refresh = () => overlay.update(state, view, stage.hotspots(), stage.labels(), stage.transfer());
   const dispatch = (action: Action) => {
     if (stills && (action.type === 'next' || action.type === 'previous')) {
       const i = scenes.indexOf(sceneAt(state.t)) + (action.type === 'next' ? 1 : -1);
       state = { t: scenes[Math.min(scenes.length - 1, Math.max(0, i))]!.hold, mode: 'paused' };
     } else state = reduce(state, action);
     // Playing on returns what the visitor changed to the timeline.
-    if (state.mode === 'playing') view = { ...view, bpm: startView.bpm, beatTime: null, front: 0 };
-    view = { ...view, t: state.t };
+    if (state.mode === 'playing' || sceneAt(state.t).id !== 'chronobeat') {
+      view = { ...view, bpm: startView.bpm, beatTime: null, display: 'circle', ratio: startView.ratio, cycle: startView.cycle };
+    }
+    view = { ...view, t: state.t, drag: null, front: state.mode === 'playing' ? 0 : view.front };
     wake();
     refresh();
   };
   const explore = (change: Partial<View>, within: readonly [number, number]) => {
     state = reduce(state, { type: 'explore', within });
     view = { ...view, ...change, t: state.t };
+    audio.sync(state.t, false);
+    if (view.beatTime !== null) audio.practice(view);
     wake();
     refresh();
   };
   const overlay = createOverlay(dialog, locale, {
     dispatch,
+    setDrag(drag) {
+      if (!view.drag) {
+        state = reduce(state, { type: 'explore' });
+        state = reduce(state, { type: 'seek', t: timeForShare(0.6) });
+      }
+      view = { ...view, drag, t: state.t };
+      wake();
+      refresh();
+    },
+    setDisplay(display, ratio = view.ratio) {
+      const beatTime = sameBeat(view.display, display) ? view.beatTime ?? 0 : 0;
+      explore({ display, ratio, cycle: beatTime === 0 ? ratio : view.cycle, beatTime }, DIAL_STANDS);
+    },
     setBpm(bpm) {
       // Keep the place inside the beat, so the ring does not jump while the slider moves.
       const beats = ((view.beatTime ?? 0) * view.bpm) / 60;
@@ -138,21 +159,20 @@ export async function openLive(
     const ease = 1 - Math.exp(-ms / 180);
     // The three weights always add up to one, so the screens trade places together.
     const shift = 1 - Math.exp(-ms / 110);
+    const beatTime = beating ? view.beatTime! + Math.min(ms, 100) / 1000 : view.beatTime;
+    const newBar = beating && Math.floor(beatTime! * view.bpm / 240) !== Math.floor(view.beatTime! * view.bpm / 240);
     view = {
       ...view,
       t: state.t,
       fronts: view.fronts.map((w, i) => w + ((i === view.front ? 1 : 0) - w) * shift) as View['fronts'],
-      beatTime: beating ? view.beatTime! + Math.min(ms, 100) / 1000 : view.beatTime,
+      beatTime,
+      cycle: newBar ? view.ratio : view.cycle,
       // The last card stays lit while its light fades.
       hover: hovering ?? view.hover,
       lit: hovering && hovering !== view.hover ? 0 : view.lit + ((hovering ? 1 : 0) - view.lit) * shift,
-      pointer: [view.pointer[0] + (pointer[0] - view.pointer[0]) * ease, view.pointer[1] + (pointer[1] - view.pointer[1]) * ease],
+      pointer: [follow(view.pointer[0], pointer[0], ease), follow(view.pointer[1], pointer[1], ease)],
     };
-    if (beating) {
-      const index = beatAt(view)?.index ?? -1;
-      if (index !== beatHeard) audio.beat(index % 4 === 0);
-      beatHeard = index;
-    }
+    audio.practice(beating ? view : null);
     stage.render(view);
     refresh();
 
@@ -172,13 +192,16 @@ export async function openLive(
   refresh();
 
   const onPointerMove = (event: PointerEvent) => {
-    if (event.pointerType === 'touch' || stills) return;
+    if (event.pointerType === 'touch' || stills || view.drag) return;
     pointer[0] = (event.clientX / innerWidth) * 2 - 1;
     pointer[1] = 1 - (event.clientY / innerHeight) * 2;
     wake();
   };
   let touch: { id: number; x: number; y: number } | null = null;
   const onPointerDown = (event: PointerEvent) => {
+    if (sceneAt(state.t).id === 'chronobeat' && view.beatTime === null) {
+      explore({ beatTime: 0 }, DIAL_STANDS);
+    }
     if (event.pointerType === 'touch') touch = { id: event.pointerId, x: event.clientX, y: event.clientY };
   };
   /** In the click scene, pressing the book does what the cursor in the story does. */
@@ -203,10 +226,10 @@ export async function openLive(
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     const on = event.target instanceof Element ? event.target : null;
     if (event.key === ' ') {
-      if (on?.closest('button, a')) return;
+      if (on?.closest('button, a, select')) return;
       event.preventDefault();
       dispatch({ type: 'toggle' });
-    } else if ((event.key === 'ArrowRight' || event.key === 'ArrowLeft') && !on?.closest('input')) {
+    } else if ((event.key === 'ArrowRight' || event.key === 'ArrowLeft') && !on?.closest('input, select')) {
       event.preventDefault();
       dispatch({ type: event.key === 'ArrowRight' ? 'next' : 'previous' });
     }

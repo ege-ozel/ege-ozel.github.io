@@ -3,6 +3,8 @@ import {
   PlaneGeometry, Quaternion, ShaderMaterial, SphereGeometry, TorusGeometry, Vector3,
 } from 'three';
 import { beatAt, ramp } from '../../timeline';
+import { rhythmAt } from '../../rhythm';
+import type { View } from '../../view';
 import { pageHeight } from '../leaf';
 import { canvasTexture, type Kit } from '../materials';
 import type { SceneModule } from '../module';
@@ -28,7 +30,8 @@ export function createChronobeat(kit: Kit, page: BufferGeometry): SceneModule {
   const dim = kit.plain(DIM, { rough: 0.35, metal: 0.5 });
   const ring = new Mesh(new TorusGeometry(R, 0.016, 12, 160), glow);
   ring.castShadow = true;
-  dial.add(ring, new Mesh(new TorusGeometry(R * 0.42, 0.01, 10, 96), dim));
+  const innerRing = new Mesh(new TorusGeometry(R * 0.42, 0.01, 10, 96), dim);
+  dial.add(ring, innerRing);
   const face = new Mesh(new CircleGeometry(R * 0.4, 64), kit.plain(new Color().setRGB(0.01, 0.02, 0.022), { rough: 0.35 }));
   face.material.side = 2;
   dial.add(face);
@@ -62,6 +65,82 @@ export function createChronobeat(kit: Kit, page: BufferGeometry): SceneModule {
   }
   dial.add(ticks);
 
+  // All displays use the same instanced material as the clock ticks.
+  // Two 16-sided polygons and the moving hand.
+  const edges = new InstancedMesh(ticks.geometry, ticks.material, 33);
+  const nodes = new InstancedMesh(new SphereGeometry(1, 12, 8), ticks.material, 32);
+  const position = new Vector3();
+  const scale = new Vector3();
+  const color = new Color();
+  const coral = new Color('#ff7b72');
+  dial.add(edges, nodes);
+  for (const mesh of [edges, nodes]) {
+    mesh.frustumCulled = false;
+    mesh.setColorAt(0, TEAL);
+    mesh.visible = false;
+  }
+
+  const draw = (view: View, phase: number) => {
+    let e = 0;
+    let n = 0;
+    const edge = (ax: number, ay: number, bx: number, by: number, ink: Color, width = 0.012) => {
+      const angle = Math.atan2(by - ay, bx - ax);
+      position.set((ax + bx) / 2, (ay + by) / 2, 0);
+      scale.set(Math.hypot(bx - ax, by - ay), width, 1);
+      edges.setMatrixAt(e, matrix.compose(position, turn.setFromAxisAngle(axis, angle), scale));
+      edges.setColorAt(e++, ink);
+    };
+    const node = (x: number, y: number, ink: Color, radius: number, flash: number) => {
+      position.set(x, y, 0.015);
+      scale.setScalar(radius * (1 + flash * 0.5));
+      nodes.setMatrixAt(n, matrix.compose(position, turn, scale));
+      nodes.setColorAt(n++, color.copy(ink).multiplyScalar(0.6 + flash * 2));
+    };
+    if (view.display === 'line') {
+      edge(-0.68, 0, 0.68, 0, TEAL);
+      for (let i = 0; i <= 4; i++) {
+        const x = -0.68 + i * 0.34;
+        edge(x, -0.14, x, 0.14, DIM);
+        if (i < 4) node(x, 0, i ? TEAL : GOLD, 0.07, Math.exp(-((phase * 4 - i + 4) % 4) * 5));
+      }
+      const hand = -0.68 + 1.36 * phase;
+      edge(hand, -0.25, hand, 0.25, GOLD, 0.022);
+    } else {
+      const drums = view.display === 'drums';
+      const layers = rhythmAt(view.display, view.cycle);
+      layers.forEach(({ steps, voice }, layer) => {
+        const ink = voice === 'kick' ? coral : voice === 'low' || voice === 'snare' ? GOLD : TEAL;
+        const radius = drums ? [0.28, 0.42, 0.66][layer]! : layer ? 0.46 : R;
+        const count = steps.length;
+        const size = drums ? 0.034 : Math.min(0.065, 0.6 / count);
+        let first: [number, number] | null = null;
+        let prevX = 0;
+        let prevY = 0;
+        for (let i = 0; i < count; i++) {
+          if (steps[i] === '0') continue;
+          const angle = Math.PI / 2 - 2 * Math.PI * i / count;
+          const x = radius * Math.cos(angle);
+          const y = radius * Math.sin(angle);
+          if (!first) first = [x, y];
+          else edge(prevX, prevY, x, y, ink);
+          const since = (phase * count - i + count) % count;
+          node(x, y, ink, size * (steps[i] === '2' ? 1.15 : 1), Math.exp(-since * 4));
+          prevX = x;
+          prevY = y;
+        }
+        if (first) edge(prevX, prevY, first[0], first[1], ink);
+      });
+      const angle = Math.PI / 2 - phase * 2 * Math.PI;
+      edge(0, 0, R * Math.cos(angle), R * Math.sin(angle), GOLD, 0.018);
+    }
+    edges.count = e;
+    nodes.count = n;
+    for (const mesh of [edges, nodes]) {
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.instanceColor!.needsUpdate = true;
+    }
+  };
+
   const balls = Array.from({ length: 4 }, (_, k) => {
     const material = kit.plain(DIM, { rough: 0.3, glow: '#fff', power: 0 });
     material.emissive.copy(k === 0 ? GOLD : TEAL);
@@ -91,7 +170,6 @@ export function createChronobeat(kit: Kit, page: BufferGeometry): SceneModule {
 
   const ripples = createPageRings(page, new Color().setRGB(0.3, 0.95, 0.85), [X, -0.02], 0.92);
   group.add(ripples.mesh);
-  const color = new Color();
 
   return {
     group,
@@ -113,6 +191,15 @@ export function createChronobeat(kit: Kit, page: BufferGeometry): SceneModule {
       }
 
       const beat = beatAt(view);
+      const circle = view.display === 'circle';
+      ring.visible = innerRing.visible = face.visible = haze.visible = ticks.visible = plate.visible = circle;
+      balls.forEach(ball => ball.visible = circle);
+      edges.visible = nodes.visible = !circle;
+      ripples.mesh.visible = circle;
+      if (!circle) {
+        draw(view, beat ? (beat.index % 4 + beat.phase) / 4 : 0);
+        return;
+      }
       const flash = beat ? Math.exp(-beat.phase * 4.5) : 0;
       const at = beat ? beat.index % 4 : -1;
       glow.emissiveIntensity = 0.75 + 0.45 * flash;
