@@ -1,8 +1,10 @@
 import { rhythmAt, type Ratio } from '../../rhythm';
 import type { View } from '../../view';
 
+export type Level = 'accent' | 'medium' | 'normal' | 'mute';
+
 // Chronobeat src/styles.css (teal) and src/viz/geometry.ts. The presentation
-// uses one 4/4 bar, the Classic kit and the Rock example, without editing UI.
+// uses the Classic kit and Rock. The demo can also supply edited beat levels.
 const size = 384;
 const center = size / 2;
 const turn = 2 * Math.PI;
@@ -89,36 +91,35 @@ function flash(position: number, duration: number) {
   return k * k;
 }
 
-// src/viz/circular.ts, linear.ts. Single row of four beats, no subdivisions.
-function standard(c: Context, shine: CanvasGradient, line: boolean, phase: number, bpm: number) {
+// src/viz/circular.ts, linear.ts and geometry.ts. Linear meters wrap after four beats.
+function beatSphere(c: Context, shine: CanvasGradient, px: number, py: number, radius: number,
+  base: string, accent: string, halo: string, level: Level, glow: number, start = 0, end = turn) {
+  if (level === 'mute') {
+    c.strokeStyle = '#6b7a72';
+    c.lineWidth = 2;
+    c.beginPath();
+    c.arc(px, py, radius, start, end);
+    c.stroke();
+    return;
+  }
+  const color = level === 'normal' ? base : level === 'medium' ? (halo === gold ? '#d5a276' : '#579c83') : accent;
+  sphere(c, shine, px, py, radius, color, halo, glow, level !== 'normal', start, end);
+}
+
+function standard(c: Context, shine: CanvasGradient, line: boolean, phase: number, bpm: number,
+  levels: Level[] | undefined, beats: number) {
+  const count = levels?.length ?? 4;
   const radius = center - size * 0.07 - 12;
   const hub = radius * 0.16;
   const gap = 17 + 5;
   const arcGap = Math.asin(gap / radius);
   const cell = size * 0.84 / 4;
-  const left = center - 2 * cell;
-  const position = phase * 4;
-  const glow = flash(position, 60 / bpm);
+  const position = phase * count;
+  const glow = flash(position, 60 * beats / (count * bpm));
+  const rows = Math.ceil(count / 4);
+  const spacing = Math.min(108.8, (size - 149.6) / Math.max(1, rows - 1));
   c.lineCap = 'round';
-  for (let i = 0; i < 4; i++) {
-    const a = angle(i, 4);
-    if (line) {
-      const px = left + cell * i;
-      stroke(c, '#55665f', 3, px + gap, center, px + cell - gap, center);
-      stroke(c, '#3a453f', 2.5, px, center - 34, px, center - gap);
-      stroke(c, '#3a453f', 2.5, px, center + gap, px, center + 34);
-    } else {
-      c.strokeStyle = '#55665f';
-      c.lineWidth = 3;
-      c.beginPath();
-      c.arc(center, center, radius, a + arcGap, angle(i + 1, 4) - arcGap);
-      c.stroke();
-      stroke(c, '#3a453f', 2.5, x(hub, a), y(hub, a), x(radius - gap, a), y(radius - gap, a));
-    }
-  }
-  if (line) {
-    stroke(c, '#3a453f', 2.5, left + 4 * cell, center - 47.6, left + 4 * cell, center + 47.6);
-  } else {
+  if (!line) {
     // src/styles.css .dial-hub and beatPulse
     c.shadowColor = '#4fb894';
     c.shadowBlur = glow * 44;
@@ -129,27 +130,43 @@ function standard(c: Context, shine: CanvasGradient, line: boolean, phase: numbe
     disc(c, center, center, hub - 2, '#221f18');
     disc(c, center, center, hub - 5, '#090805');
   }
-  if (phase >= 0) {
-    c.shadowColor = mint;
-    c.shadowBlur = 24;
-    const a = angle(phase, 1);
-    const px = left + cell * position;
-    if (line) stroke(c, '#4fb894', 5, px, center - 74.8, px, center + 74.8);
-    else stroke(c, '#4fb894', 5, x(hub, a), y(hub, a), x(radius, a), y(radius, a));
-    c.shadowBlur = 0;
-  }
-  for (let i = 0; i < 4; i++) {
-    const a = angle(i, 4);
-    const px = line ? left + i * cell : x(radius, a);
-    const py = line ? center : y(radius, a);
-    sphere(c, shine, px, py, 17, i ? green : mint, mint, i === Math.floor(position) ? glow : 0, !i);
+  for (let i = 0; i < count; i++) {
+    const a = angle(i, count);
+    const row = Math.floor(i / 4);
+    const columns = Math.min(4, count - 4 * row);
+    const px = line ? center + cell * (i % 4 - columns / 2) : x(radius, a);
+    const py = line ? center + (row - (rows - 1) / 2) * spacing : y(radius, a);
+    if (line) {
+      stroke(c, '#55665f', 3, px + gap, py, px + cell - gap, py);
+      stroke(c, '#3a453f', 2.5, px, py - 34, px, py - gap);
+      stroke(c, '#3a453f', 2.5, px, py + gap, px, py + 34);
+      if (i % 4 === columns - 1) stroke(c, '#3a453f', 2.5, px + cell, py - 47.6, px + cell, py + 47.6);
+    } else {
+      c.strokeStyle = '#55665f';
+      c.lineWidth = 3;
+      c.beginPath();
+      c.arc(center, center, radius, a + arcGap, angle(i + 1, count) - arcGap);
+      c.stroke();
+      stroke(c, '#3a453f', 2.5, x(hub, a), y(hub, a), x(radius - gap, a), y(radius - gap, a));
+    }
+    const active = i === Math.floor(position);
+    if (active) {
+      c.shadowColor = mint;
+      c.shadowBlur = 24;
+      const theta = angle(phase, 1);
+      const hand = px + cell * (position - i);
+      if (line) stroke(c, '#4fb894', 5, hand, py - 74.8, hand, py + 74.8);
+      else stroke(c, '#4fb894', 5, x(hub, theta), y(hub, theta), x(radius, theta), y(radius, theta));
+      c.shadowBlur = 0;
+    }
+    beatSphere(c, shine, px, py, 17, green, mint, mint, levels?.[i] ?? (i ? 'normal' : 'accent'), active ? glow : 0);
     label(c, i, px, py, 17);
   }
 }
 
 // src/viz/polyGeometry.ts and polyrhythm.ts. The minimum nonzero gap of
 // two equally spaced grids is one tick of their least common multiple.
-function poly(c: Context, shine: CanvasGradient, phase: number, bpm: number, cycle: Ratio) {
+function poly(c: Context, shine: CanvasGradient, phase: number, bpm: number, cycle: Ratio, rows?: Level[][]) {
   const [a, b] = cycle;
   const radius = size * 0.38;
   let divisor = a;
@@ -194,18 +211,18 @@ function poly(c: Context, shine: CanvasGradient, phase: number, bpm: number, cyc
       const py = y(r, theta);
       const active = Math.floor(phase * count) === i;
       // polyLayerTheme's 30% darkening and 25% lightening of each accent.
-      const amber = i ? '#a8854a' : '#fffeaa';
-      const teal = i ? '#599d83' : '#bffffb';
+      const level = rows?.[layer]?.[i] ?? (i ? 'normal' : 'accent');
       if (!concentric && i % (count / divisor) === 0) {
         if (layer) continue;
         const glow = active ? glowA : 0;
-        sphere(c, shine, px, py, node, amber, amber, glow, !i, Math.PI / 2, 3 * Math.PI / 2);
-        sphere(c, shine, px, py, node, teal, teal, glow, !i, -Math.PI / 2, Math.PI / 2);
+        const other = rows?.[1]?.[i * b / a] ?? (i ? 'normal' : 'accent');
+        beatSphere(c, shine, px, py, node, '#a8854a', '#fffeaa', gold, level, glow, Math.PI / 2, 3 * Math.PI / 2);
+        beatSphere(c, shine, px, py, node, '#599d83', '#bffffb', mint, other, glow, -Math.PI / 2, Math.PI / 2);
         const half = node * (1 + 0.25 * glow);
         stroke(c, '#00000059', 1, px, py - half, px, py + half);
       } else {
-        sphere(c, shine, px, py, node, layer ? teal : amber, layer ? mint : gold,
-          active ? (layer ? glowB : glowA) : 0, !i);
+        beatSphere(c, shine, px, py, node, layer ? '#599d83' : '#a8854a', layer ? '#bffffb' : '#fffeaa',
+          layer ? mint : gold, level, active ? (layer ? glowB : glowA) : 0);
       }
       label(c, i, px, py, node);
     }
@@ -216,7 +233,8 @@ function poly(c: Context, shine: CanvasGradient, phase: number, bpm: number, cyc
 // Store Rock's hit positions and closed outlines once, in the app's draw order.
 const outer = center - 8;
 const unit = outer / 160;
-const lanes = rhythmAt('drums', [3, 4]).map(({ steps }, index) => {
+// Delay browser-only paths until a display is mounted (the demos also render on the server).
+const drumLanes = () => rhythmAt('drums', [3, 4]).map(({ steps }, index) => {
   const radius = outer * (0.36 + 0.64 * [0, 1, 4][index]! / 5);
   const color = ['#ff7b72', '#ffb45f', '#5fd0a8'][index]!;
   const outline = new Path2D();
@@ -233,7 +251,7 @@ const lanes = rhythmAt('drums', [3, 4]).map(({ steps }, index) => {
   return { color, outline, hits, radius };
 }).reverse();
 
-function drums(c: Context, phase: number) {
+function drums(c: Context, phase: number, lanes: ReturnType<typeof drumLanes>) {
   const position = phase * 16;
   const playing = Math.floor(position);
   const rim = lanes[0]!.radius;
@@ -306,15 +324,20 @@ export function createDisplay(c: Context) {
   c.textAlign = 'center';
   c.textBaseline = 'middle';
   const shine = highlight(c);
+  const lanes = drumLanes();
   let lastMode: View['display'] | undefined;
   let lastPhase = -1;
   let lastBpm = 0;
   let lastA = 0;
   let lastB = 0;
-  return (view: View, phase: number) => {
+  let lastRows: Level[][] | undefined;
+  let lastBeats = 4;
+  return (view: Pick<View, 'display' | 'cycle' | 'bpm'>, phase: number, rows?: Level[][], beats = 4) => {
     const { display, cycle, bpm } = view;
-    if (lastMode === display && lastPhase === phase && lastBpm === bpm &&
+    if (lastBeats === beats && lastRows === rows && lastMode === display && lastPhase === phase && lastBpm === bpm &&
         (display !== 'poly' || (lastA === cycle[0] && lastB === cycle[1]))) return false;
+    lastRows = rows;
+    lastBeats = beats;
     lastMode = display;
     lastPhase = phase;
     lastBpm = bpm;
@@ -323,9 +346,9 @@ export function createDisplay(c: Context) {
     c.save();
     c.clearRect(0, 0, size, size);
     disc(c, center, center, center, '#141310');
-    if (display === 'poly') poly(c, shine, phase, bpm, cycle);
-    else if (display === 'drums') drums(c, phase);
-    else standard(c, shine, display === 'line', phase, bpm);
+    if (display === 'poly') poly(c, shine, phase, bpm, cycle, rows);
+    else if (display === 'drums') drums(c, phase, lanes);
+    else standard(c, shine, display === 'line', phase, bpm, rows?.[0], beats);
     c.restore();
     return true;
   };

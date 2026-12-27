@@ -1,0 +1,101 @@
+/* Grocery's Paper & Ink and Arduvaz palettes, from src/index.css. */
+.grocery-demo__body {
+  --bg: #11161f;
+  --surface: #19202c;
+  --surface-2: #232c3a;
+  --text: #e8edf4;
+  --text-2: #aebdd3;
+  --line: #384354;
+  --line-strong: #536178;
+  --accent: #e8edf4;
+  --accent-hover: #c4daee;
+  --on-accent: #11161f;
+  --signal: #9cc2ff;
+  --selected: #223a58;
+  background: var(--bg);
+  color: var(--text);
+  border-radius: 12px;
+  padding: clamp(12px, 2.5vw, 24px);
+  font-family: Archivo, var(--font);
+  overflow-wrap: anywhere;
+}
+:root[data-theme='light'] .grocery-demo__body {
+  --bg: #f2f5f2;
+  --surface: #fff;
+  --surface-2: #e4eae6;
+  --text: #16211d;
+  --text-2: #53625c;
+  --line: #dce3de;
+  --line-strong: #cfd8d3;
+  --accent: #16211d;
+  --accent-hover: #30433b;
+  --on-accent: #f2f5f2;
+  --signal: #ad2f23;
+  --selected: #fae9e7;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) .grocery-demo__body {
+    --bg: #f2f5f2;
+    --surface: #fff;
+    --surface-2: #e4eae6;
+    --text: #16211d;
+    --text-2: #53625c;
+    --line: #dce3de;
+    --line-strong: #cfd8d3;
+    --accent: #16211d;
+    --accent-hover: #30433b;
+    --on-accent: #f2f5f2;
+    --signal: #ad2f23;
+    --selected: #fae9e7;
+  }
+}
+.grocery-demo__body .btn { white-space: normal; min-height: 44px; font-family: inherit; }
+.grocery-demo__body .demo-intro h2 { margin-top: 6px; }
+.grocery-demo__body .demo-intro .demo-note { max-width: 70ch; }
+.grocery-sections {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 8px;
+  border-radius: 12px;
+}
+.grocery-sections button {
+  display: flex;
+  flex: 1 1 104px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 64px;
+  padding: 6px;
+  border: 0;
+  background: transparent;
+  font-weight: 600;
+}
+.grocery-mark { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.grocery-sections button[aria-pressed=true] { background: var(--selected); color: var(--signal); }
+.grocery-slots button { flex: 1 1 auto; color: var(--text); }
+.grocery-demo__body .demo-meal, .grocery-demo__body .demo-plan li, .grocery-demo__body .demo-shopping li {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.grocery-demo__body .demo-meal h4 { font-size: var(--fs-subhead); }
+.grocery-demo__body .demo-meal__macros { font-weight: 600; font-variant-numeric: tabular-nums; }
+.grocery-demo__body .demo-meal .btn {
+  width: 100%;
+  justify-content: center;
+  color: var(--text);
+  background: var(--bg);
+  border: 2px dashed var(--line-strong);
+}
+.grocery-demo__body .demo-meal .btn:hover { border-color: var(--accent); }
+.grocery-demo__body .demo-meal .btn:disabled { color: var(--text-2); opacity: 1; }
+.grocery-demo__body .demo-totals div { border-left: 4px solid #3982e6; }
+.grocery-demo__body .demo-totals div:nth-child(2) { border-color: #e64242; }
+.grocery-demo__body .demo-totals div:nth-child(3) { border-color: #24b264; }
+.grocery-demo__body .demo-totals div:nth-child(4) { border-color: #d7a52d; }
+.grocery-demo__body .demo-totals div:nth-child(5) { border-color: #ad5de0; }
+.grocery-demo__body .demo-footer a { display: flex; align-items: center; min-height: 44px; }
+.grocery-demo__body .demo-nav button { min-width: 44px; }
+.grocery-demo__body .trial-body { padding: 0; border: 0; }
+.grocery-demo__body .demo-footer button { min-width: 44px; }

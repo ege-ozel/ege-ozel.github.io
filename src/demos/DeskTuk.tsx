@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Row, Tabs, words, type Props } from './common';
 import { searchFiles } from './logic';
 
@@ -7,9 +7,11 @@ const files = ['Bass.wav', 'Neon Forest.als', 'Take.wav', 'Bass Notes.pdf', 'Stu
 export function DeskTuk({ locale }: Props) {
   const t = words(locale);
   const [tab, setTab] = useState(0);
-  const [circles, setCircles] = useState(['Music', 'Apps']);
+  const [circles, setCircles] = useState([t('Music', 'Müzik'), t('Apps', 'Uygulama')]);
   const [owners, setOwners] = useState([0, 0, 0, -1, -1]);
   const [circle, setCircle] = useState(0);
+  const [expanded, setExpanded] = useState(false);
+  const selectedCircle = useRef<HTMLButtonElement>(null);
   const [locked, setLocked] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [query, setQuery] = useState('');
@@ -34,8 +36,13 @@ export function DeskTuk({ locale }: Props) {
   }
   function choose(next: number) {
     setCircle(next);
+    setExpanded(false);
     setFolder('');
     clear();
+  }
+  function closeCircle() {
+    setExpanded(false);
+    selectedCircle.current?.focus();
   }
   function move(file: string, destination: number) {
     setOwners(owners.map((old, i) => i === files.indexOf(file) ? destination : old));
@@ -43,6 +50,7 @@ export function DeskTuk({ locale }: Props) {
     clear();
   }
   return <>
+    <div className="desk-title"><img src="/media/demos/desktuk.png" alt="" width="32" height="32" />DeskTuk</div>
     <Tabs labels={labels} active={tab} choose={next => {
       setTab(next);
       choose(next === 2 ? -1 : 0);
@@ -52,14 +60,26 @@ export function DeskTuk({ locale }: Props) {
       <button aria-pressed={!hidden} disabled={locked} onClick={() => setHidden(!hidden)}>{t('Show circles', 'Çemberleri göster')}</button>
     </div>
     {tab === 0 && (locked || hidden) && <p>{t('Search all files from the panel.', 'Panelden tüm dosyalarda arayın.')}</p>}
-    {(tab === 0 && !locked && !hidden || tab === 2) && <Row>
+    {(tab === 0 && !locked && !hidden || tab === 2) && <div className="desk-circles">
       {[...circles, recent].map((label, i) => {
         const id = i === circles.length ? -1 : i;
+        const count = owners.filter(owner => owner === id).length;
         return <button className="btn disc" key={id} aria-pressed={circle === id}
-          onPointerEnter={e => { if (tab === 0 && e.pointerType === 'mouse' && circle !== id) choose(id); }}
-          onClick={() => choose(id)}>{label}</button>;
+          ref={circle === id ? selectedCircle : null}
+          aria-expanded={tab === 0 ? expanded && circle === id : undefined}
+          title={label}
+          onPointerEnter={e => {
+            if (tab === 0 && e.pointerType === 'mouse' && matchMedia('(hover: hover)').matches) {
+              if (circle !== id) choose(id);
+              setExpanded(true);
+            }
+          }}
+          onClick={() => {
+            if (circle !== id) choose(id);
+            setExpanded(tab === 0);
+          }}><span>{label}</span><small>{count}</small></button>;
       })}
-    </Row>}
+    </div>}
     {tab === 2 && <>
       <Row>
         <label>{t('Circle name', 'Çember adı')}<input type="text" value={name} onChange={e => setName(e.target.value)} /></label>
@@ -128,9 +148,21 @@ export function DeskTuk({ locale }: Props) {
           setIndex(Math.max(0, Math.min(results.length - 1, index + (e.key === 'ArrowDown' ? 1 : -1))));
         }
       }} /></label>
-      <div className="demo-nav">
+      <div onKeyDown={e => {
+        if (e.key === 'Escape' && expanded) closeCircle();
+      }} className={tab === 0 && expanded ? 'desk-ring' : 'demo-nav desk-files'}>
+        {tab === 0 && expanded && <button className="desk-hub" onClick={closeCircle}
+          aria-label={t('Close circle', 'Çemberi kapat')}>{circles[circle] ?? recent}</button>}
         {results.map((file, i) => <button key={file} aria-pressed={i === index}
-          onClick={() => { setIndex(i); setOpened(file); }}>{file}</button>)}
+          style={tab === 0 && expanded ? {
+            left: 50 + 32 * Math.sin(i * Math.PI * 2 / results.length) + '%',
+            top: 50 - 32 * Math.cos(i * Math.PI * 2 / results.length) + '%',
+          } : undefined}
+          onClick={() => { setIndex(i); setOpened(file); }}>
+          <span className={file.endsWith('.wav') ? 'desk-audio' : 'desk-doc'} aria-hidden="true">
+            {file.endsWith('.wav') ? '♫' : file.split('.').pop()?.toUpperCase()}
+          </span>{file}
+        </button>)}
       </div>
       {!results.length && <p>{t('No files', 'Dosya yok')}</p>}
       <p role="status">{opened && t('Opened in the default app', 'Varsayılan uygulamada açıldı') + ' · ' + opened}</p>

@@ -1,3 +1,6 @@
+import type { Level } from '../presentation/stage/scenes/chronobeatDisplay';
+export type { Level };
+
 export function tempo(taps: number[], now: number) {
   const previous = taps.at(-1);
   const recent = previous !== undefined && now - previous <= 3100 ? taps.slice(-5) : [];
@@ -13,7 +16,6 @@ export function subOffset(k: number, division: number, swing: number) {
     ? (k - 1 + swing / 50) / division : k / division;
 }
 
-export type Level = 'accent' | 'medium' | 'normal' | 'mute';
 export const levels: Level[] = ['accent', 'medium', 'normal', 'mute'];
 export function pattern(count: number): Level[] {
   return Array.from({ length: count }, (_, i) => i === 0 ? 'accent' : 'normal');

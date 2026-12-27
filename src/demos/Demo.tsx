@@ -1,3 +1,4 @@
+import './apps.css';
 import { TrackMesh } from './TrackMesh';
 import { Chronobeat } from './Chronobeat';
 import { IntervalTimer } from './IntervalTimer';
@@ -20,7 +21,7 @@ const demos: Record<string, React.ComponentType<Props>> = {
 export default function Demo({ id, locale }: Props & { id: string }) {
   const Content = demos[id];
   const t = words(locale);
-  return <div className="trial-body">
+  return <div className={`trial-body demo-${id}`}>
     <p className="demo-note">{t('Demo with sample data', 'Örnek verilerle demo')}</p>
     <Content locale={locale} />
   </div>;

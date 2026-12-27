@@ -24,19 +24,24 @@ export function TrackMesh({ locale }: Props) {
   }
   const pairing = [
     [t('Pick the DAW project folder.', 'DAW proje klasörünü seçin.'), t('Add project', 'Proje ekle')],
-    [t('Neon Forest · Studio A', 'Neon Forest · Stüdyo A'), t('Invite collaborator', 'İş birliği daveti gönder')],
+    [t('Choose who can access this project.', 'Bu projeye kimin erişebileceğini seçin.'), t('Invite collaborator', 'İş birliği daveti gönder')],
     [t('Single-use link · Expires in 15 minutes', 'Tek kullanımlık bağlantı · 15 dakika geçerli'), t('Open invite on Studio B', 'Daveti Stüdyo B’de aç')],
     [t('Studio B requests access.', 'Stüdyo B erişim istiyor.'), t('Approve', 'Onayla')],
   ];
   const share = [
     [t('Save the project in your DAW on Studio A.', 'Stüdyo A’da projeyi DAW’da kaydedin.'), t('Save', 'Kaydet')],
-    [t('Neon Forest · Studio A', 'Neon Forest · Stüdyo A'), t('Share current version', 'Geçerli sürümü paylaş')],
+    [t('Studio A saved the project.', 'Stüdyo A projeyi kaydetti.'), t('Share current version', 'Geçerli sürümü paylaş')],
     [t('Studio B · A signed version is available.', 'Stüdyo B · İmzalı bir sürüm hazır.'), t("Get collaborator’s version", 'İş birliği yapılan kişinin sürümünü al')],
   ];
   const conflict = mode === 2 && step === 3;
   return <>
+    <div className="mesh-title"><img src="/media/demos/trackmesh.svg" alt="" width="32" height="32" />TrackMesh</div>
     <Tabs labels={labels} active={mode} choose={choose} />
     <div className="tile">
+      <div className="mesh-project">
+        <strong>Neon Forest</strong>
+        <span>{removed || (mode === 0 && step < 4) ? t('Studio A', 'Stüdyo A') : t('Studio A ↔ Studio B', 'Stüdyo A ↔ Stüdyo B')}</span>
+      </div>
       {mode === 0 ? step < pairing.length ? <>
         <p role="status">{pairing[step][0]}</p>
         <Row><button className="btn btn--primary" onClick={() => setStep(step + 1)}>{pairing[step][1]}</button>
@@ -64,9 +69,11 @@ export function TrackMesh({ locale }: Props) {
       </> : step < 5 ? <>
         <p role="status">{paused ? t('Download stopped. Verified chunks are saved.', 'İndirme durdu. Doğrulanan parçalar saklandı.') :
           t('Review changes on Studio B', 'Stüdyo B’de değişiklikleri incele')}</p>
-        <p>+ Bass.wav · {t('Added', 'Eklendi')}</p>
-        <p>~ Neon Forest.als · {t('Changed', 'Değişti')}</p>
-        <p>− Take.wav · {t('Removed', 'Kaldırıldı')}</p>
+        <ul className="mesh-changes">
+          <li><span>+ Bass.wav</span>{t('Added', 'Eklendi')}</li>
+          <li><span>~ Neon Forest.als</span>{t('Changed', 'Değişti')}</li>
+          <li><span>− Take.wav</span>{t('Removed', 'Kaldırıldı')}</li>
+        </ul>
         <p className="demo-note">{t('Only changed 4 MiB chunks travel. Each is checked with BLAKE3.', 'Yalnızca değişen 4 MiB’lık parçalar aktarılır. Her parça BLAKE3 ile doğrulanır.')}</p>
         <label><span><input type="checkbox" checked={closed} onChange={e => setClosed(e.target.checked)} />
           {t('Project closed in the DAW', 'Proje DAW’da kapalı')}</span></label>
@@ -82,7 +89,7 @@ export function TrackMesh({ locale }: Props) {
         {!local && <button className="btn" aria-expanded={backup} onClick={() => setBackup(!backup)}>{t('View backup', 'Yedeği gör')}</button>}
         {backup && <p>Neon Forest.als · Take.wav</p>}
       </>}
+      <Row><button className="btn btn--small" onClick={() => choose(mode)}>{t('Start over', 'Baştan başla')}</button></Row>
     </div>
-    <Row><button className="btn btn--small" onClick={() => choose(mode)}>{t('Start over', 'Baştan başla')}</button></Row>
   </>;
 }

@@ -1,7 +1,15 @@
+import './grocery.css';
 import { GroceryIntro } from '../components/GroceryIntro';
 import { useState } from 'react';
 import { macros, sampleMeals, sampleShopping, sampleTotals, type Macro, type SampleId, type SamplePlan } from '../data/groceryDemo';
 import type { Locale } from '../types';
+
+const marks = {
+  meals: 'M3 14h18a9 9 0 0 1-18 0M8 21h8M6 11c-2-3 2-3 0-6m6 6c-2-3 2-3 0-6m6 6c-2-3 2-3 0-6',
+  plan: 'M5 4h14v17H5zM8 2v4m8-4v4M5 9h14m-11 6 2 2 5-5',
+  nutrition: 'M12 7c-8-5-12 4-7 12 2 4 5 1 7 1s5 3 7-1c5-8 1-17-7-12M12 7q0-5 5-5',
+  shopping: 'M2 3h3l3 13h11l3-9H6M9 20a1 1 0 1 0 0 .1M18 20a1 1 0 1 0 0 .1',
+};
 
 type View = 'meals' | 'plan' | 'shopping' | 'nutrition';
 
@@ -75,10 +83,12 @@ export default function GrocerySample({ locale }: { locale: Locale }) {
   return (
     <div className="grocery-demo__body">
         <GroceryIntro locale={locale} />
-        <nav className="demo-nav" aria-label={tr ? 'Örnek demo bölümleri' : 'Sample demo sections'}>
-          {nav.map((item) => <button type="button" key={item.id} aria-pressed={view === item.id} onClick={() => setView(item.id)}>{item.label}{item.id === 'plan' && count > 0 ? ` (${count})` : ''}</button>)}
+        <nav className="demo-nav grocery-sections" aria-label={tr ? 'Örnek demo bölümleri' : 'Sample demo sections'}>
+          {nav.map((item) => <button type="button" key={item.id} aria-pressed={view === item.id} onClick={() => setView(item.id)}><svg className="grocery-mark" viewBox="0 0 24 24" aria-hidden="true">
+              <path d={marks[item.id]} />
+            </svg>{item.label}{item.id === 'plan' && count > 0 ? ` (${count})` : ''}</button>)}
         </nav>
-        {(view === 'meals' || view === 'plan') && <div className="demo-nav">
+        {(view === 'meals' || view === 'plan') && <div className="demo-nav grocery-slots">
           {(tr ? ['İlk Öğün', 'Ara Öğün', 'Son Öğün', 'Ara Öğün'] : ['First meal', 'Snack', 'Last meal', 'Snack'])
             .map((label, i) => <button key={i} aria-pressed={slot === i} onClick={() => setSlot(i)}>
               {label}{i % 2 === 1 ? ' ' + (i + 1) / 2 : ''} · {Object.values(plans[i]).reduce((sum, n) => sum + (n ?? 0), 0)}
@@ -94,7 +104,7 @@ export default function GrocerySample({ locale }: { locale: Locale }) {
                 <div className="demo-meal__top"><h4>{meal.name[locale]}</h4><span>{meal.minutes} {tr ? 'dk' : 'min'}</span></div>
                 <p>{meal.items.map((item) => item.name[locale]).join(' · ')}</p>
                 <p className="demo-meal__macros">{number(mealTotal.kcal, 'kcal')} kcal · {number(mealTotal.protein, 'protein')} g {tr ? 'protein' : 'protein'}</p>
-                <button type="button" className="btn btn--small" disabled={(plan[meal.id] ?? 0) >= 10} onClick={() => add(meal.id, meal.name[locale])}>{tr ? 'Plana ekle' : 'Add to plan'}</button>
+                <button type="button" className="btn btn--small" disabled={(plan[meal.id] ?? 0) >= 10} onClick={() => add(meal.id, meal.name[locale])}><span aria-hidden="true">+</span>{tr ? 'Plana ekle' : 'Add to plan'}</button>
               </article>;
             })}
           </div>

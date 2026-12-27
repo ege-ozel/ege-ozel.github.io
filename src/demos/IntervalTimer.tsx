@@ -99,11 +99,15 @@ export function IntervalTimer({ locale }: Props) {
     setRemaining(ms);
     setRunning(true);
   }
-  const seconds = Math.floor((remaining ?? work * 1000) / 1000);
+  const duration = (phase === 'break' ? rest : work) * 1000;
+  const seconds = Math.ceil((remaining ?? duration) / 1000);
+  const progress = phase === 'done' ? 0 : (remaining ?? duration) / duration;
   const status = phase === 'done' ? t('Complete', 'Tamamlandı') : single ? labels[1] :
     phases[phase === 'work' ? 0 : 1] + ' · ' + loop + '/' + loops;
   return <>
+    <strong className="timer-title">Interval Timer</strong>
     <Tabs labels={labels} active={tab} choose={select} />
+    <div className="timer-panel">
     {tab < 2 && <>
       <p className="demo-note">{t('Demo limit: 10 seconds per phase.', 'Demo sınırı: Aşama başına 10 saniye.')}</p>
       <Row>
@@ -142,9 +146,14 @@ export function IntervalTimer({ locale }: Props) {
       <Row>{phases.map((label, i) => <Field key={i} label={label + ' (s)'} value={alarm[i]} min={1} max={Number.MAX_SAFE_INTEGER}
         change={n => setAlarm(alarm.map((old, j) => j === i ? n : old))} />)}</Row>
     </>}
-    <div className="tile mini">
+    <div className="timer-face" data-phase={phase}>
+      <svg aria-hidden="true" viewBox="0 0 240 240">
+        <circle cx="120" cy="120" r="112" />
+        <circle cx="120" cy="120" r="112" pathLength="1" strokeDasharray="1" strokeDashoffset={1 - progress} />
+      </svg>
       <span role="status">{status}</span>
       <output aria-live="off">00:{String(seconds).padStart(2, '0')}</output>
+      <span>{running ? t('Running', 'Çalışıyor') : started ? t('Paused', 'Duraklatıldı') : phase === 'done' ? '' : t('Ready', 'Hazır')}</span>
     </div>
     <Row>
       <button className="btn btn--primary" onClick={start}>{running ? t('Pause', 'Duraklat') :
@@ -152,5 +161,6 @@ export function IntervalTimer({ locale }: Props) {
       <button className="btn" onClick={reset}>{t('Reset', 'Sıfırla')}</button>
       {ring && <button className="btn" onClick={() => setRing(undefined)}>{t('Stop alarm', 'Alarmı durdur')} · {sources[fallback ? 0 : source]}</button>}
     </Row>
+    </div>
   </>;
 }
