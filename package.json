@@ -13,6 +13,7 @@
     "case-media": "node scripts/case-media.mjs",
     "activity": "node scripts/activity.mjs",
     "presentation-capture": "node scripts/presentation-capture.mjs",
+    "presentation-sounds": "node scripts/presentation-sounds.mjs",
     "presentation-assets": "node scripts/presentation-assets.mjs"
   },
   "dependencies": {

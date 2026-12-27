@@ -12,6 +12,7 @@ export interface Handlers {
   setFront(front: 0 | 1 | 2): void;
   /** The project link under the pointer or the focus; null when it leaves. */
   setHover(id: string | null): void;
+  setSound(on: boolean): void;
   close(): void;
 }
 
@@ -29,6 +30,8 @@ const icons = {
   close: '<path d="m4 4 8 8m0-8-8 8"/>',
   play: '<path fill="currentColor" d="M5 3.2v9.6a.6.6 0 0 0 .9.5l7.6-4.8a.6.6 0 0 0 0-1L5.9 2.7a.6.6 0 0 0-.9.5Z"/>',
   pause: '<path fill="currentColor" d="M4.5 3h2v10h-2zm5 0h2v10h-2z"/>',
+  muted: '<path fill="currentColor" d="M2.5 6h2.2L8 3.2v9.6L4.7 10H2.5z"/><path d="m10.5 6.2 3.6 3.6m0-3.6-3.6 3.6"/>',
+  sound: '<path fill="currentColor" d="M2.5 6h2.2L8 3.2v9.6L4.7 10H2.5z"/><path d="M10.4 5.8a3.2 3.2 0 0 1 0 4.4m1.8-6.2a5.8 5.8 0 0 1 0 8"/>',
   replay: '<path d="M3 8a5 5 0 1 0 1.6-3.7L3 5.8M3 2.7v3.1h3.1"/>',
 };
 const icon = (name: keyof typeof icons) => `<svg class="icon" viewBox="0 0 16 16" aria-hidden="true">${icons[name]}</svg>`;
@@ -64,12 +67,24 @@ export function createOverlay(root: HTMLElement, locale: Locale, handlers: Handl
     return node;
   };
   const toggle = button('pause', c.pause, () => dispatch({ type: 'toggle' }));
+  const sound = button('muted', c.soundOn, () => {
+    const on = sound.getAttribute('aria-pressed') !== 'true';
+    sound.innerHTML = icon(on ? 'sound' : 'muted');
+    sound.setAttribute('aria-pressed', String(on));
+    sound.title = on ? c.soundOff : c.soundOn;
+    handlers.setSound(on);
+  });
+  sound.dataset.control = 'sound';
+  sound.setAttribute('aria-pressed', 'false');
+  // A pressed state needs a name that does not change with it.
+  sound.setAttribute('aria-label', c.sound);
   const controls = el(
     'div',
     { class: 'ov-controls' },
     button('previous', c.previous, () => dispatch({ type: 'previous' })),
     toggle,
     button('next', c.next, () => dispatch({ type: 'next' })),
+    sound,
     button('close', c.close, handlers.close),
   );
 

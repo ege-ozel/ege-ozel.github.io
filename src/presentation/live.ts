@@ -1,10 +1,11 @@
 import type { Locale } from '../types';
+import { createAudio } from './audio';
 import { createOverlay } from './overlay';
 import { type Action, type PlayerState, reduce } from './player';
 import { createGovernor, type Tier } from './quality';
 import { createStage } from './stage';
 import type { PosterName } from './stage/poster';
-import { sceneAt } from './timeline';
+import { beatAt, sceneAt } from './timeline';
 import { startView, type View } from './view';
 
 declare global {
@@ -32,6 +33,8 @@ export async function openLive(
   let drawn: Tier = tier;
   let slow = false;
 
+  const audio = createAudio();
+  let beatHeard = -1;
   const pointer: [number, number] = [0, 0];
   let hovering: string | null = null;
   // Frames still to draw while nothing plays, so easing settles and an idle scene costs nothing.
@@ -62,6 +65,7 @@ export async function openLive(
       const beats = ((view.beatTime ?? 0) * view.bpm) / 60;
       explore({ bpm, beatTime: (beats * 60) / bpm });
     },
+    setSound: (on) => audio.setOn(on),
     setFront: (front) => explore({ front }),
     setHover(id) {
       hovering = id;
@@ -108,7 +112,8 @@ export async function openLive(
     last = time;
     const beating = state.mode === 'exploring' && sceneAt(state.t).id === 'chronobeat' && view.beatTime !== null;
     if (state.mode === 'playing') state = reduce(state, { type: 'tick', dt: ms / 1000 });
-    else if (!beating && pending-- <= 0) return;
+    audio.sync(state.t, state.mode === 'playing');
+    if (state.mode !== 'playing' && !beating && pending-- <= 0) return;
 
     const ease = 1 - Math.exp(-ms / 180);
     // The three weights always add up to one, so the screens trade places together.
@@ -123,6 +128,11 @@ export async function openLive(
       lit: hovering && hovering !== view.hover ? 0 : view.lit + ((hovering ? 1 : 0) - view.lit) * shift,
       pointer: [view.pointer[0] + (pointer[0] - view.pointer[0]) * ease, view.pointer[1] + (pointer[1] - view.pointer[1]) * ease],
     };
+    if (beating) {
+      const index = beatAt(view)?.index ?? -1;
+      if (index !== beatHeard) audio.beat(index % 4 === 0);
+      beatHeard = index;
+    }
     stage.render(view);
     refresh();
 
@@ -189,6 +199,7 @@ export async function openLive(
     dispose() {
       cancelAnimationFrame(frame);
       resizeObserver.disconnect();
+      audio.dispose();
       overlay.dispose();
       stage.dispose();
     },

@@ -11,15 +11,17 @@ import { mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import ffmpeg from 'ffmpeg-static';
+import { createServer } from 'vite';
 import sharp from 'sharp';
 import { launch, root, serve } from './check-kit.mjs';
+import { mixTrack } from './presentation-sounds.mjs';
 import { frameArgs } from './video.mjs';
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: { upright: { type: 'boolean', default: false }, locale: { type: 'string', default: 'tr' }, out: { type: 'string' },
     from: { type: 'string', default: '0' }, to: { type: 'string', default: '60' }, fps: { type: 'string', default: '60' },
-    scale: { type: 'string', default: '1' }, frames: { type: 'string' }, size: { type: 'string', default: '2400x1350' },
+    scale: { type: 'string', default: '1' }, frames: { type: 'string' }, site: { type: 'string' }, size: { type: 'string', default: '2400x1350' },
   },
 });
 const [mode, list] = positionals;
@@ -102,10 +104,26 @@ if (mode === 'compare') {
       await tab.close();
     }),
   );
+  const pattern = join(own, '%05d.jpg');
+  const width = viewport.width * Number(values.scale);
+  const encode = (options) => execFileSync(ffmpeg, frameArgs({ pattern, fps, ...options }), { stdio: ['ignore', 'ignore', 'pipe'] });
+  // The sound track covers the whole story, so only whole recordings get one.
+  let audio;
+  if (from === 0 && to === 60) {
+    const vite = await createServer({ root, server: { middlewareMode: true }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true } });
+    const { cues } = await vite.ssrLoadModule('/src/presentation/timeline.ts');
+    const { sounds } = await vite.ssrLoadModule('/src/presentation/audio.ts');
+    await vite.close();
+    audio = `${own}.wav`;
+    await mixTrack({ cues, sounds, duration: to, output: audio });
+  }
   if (values.out) {
-    const width = viewport.width * Number(values.scale);
-    execFileSync(ffmpeg, frameArgs({ pattern: join(own, '%05d.jpg'), fps, output: values.out, width }), { stdio: ['ignore', 'ignore', 'pipe'] });
+    encode({ audio, output: values.out, width });
     console.log(values.out);
+  }
+  if (values.site) {
+    encode({ audio, output: values.site, width: values.upright ? 720 : 1280, rate: 30, bitrate: 690 });
+    console.log(values.site);
   }
 } else {
   console.error('Pass compare, frames, video or poster.');

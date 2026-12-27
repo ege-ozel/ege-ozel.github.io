@@ -371,6 +371,51 @@ for (const [name, viewport] of [['desktop', viewports.desktop], ['phone', viewpo
   });
 }
 
+check('sound is off until it is asked for', async ({ open, fail }) => {
+  const { page, errors } = await open(paths.en, viewports.desktop);
+  await page.evaluate(() => {
+    window.__contexts = [];
+    const Real = window.AudioContext;
+    window.AudioContext = class extends Real {
+      constructor(...args) {
+        super(...args);
+        window.__contexts.push(this);
+      }
+    };
+  });
+  const files = () => page.evaluate(() => performance.getEntriesByType('resource').filter((r) => r.name.endsWith('.wav')).length);
+  await start(page);
+  await page.waitForTimeout(300);
+  if (await page.evaluate(() => window.__contexts.length)) fail('an audio context exists before the button is pressed');
+  if (await files()) fail('sounds were fetched before the button was pressed');
+  const button = page.locator('dialog.stage [data-control="sound"]');
+  if ((await button.getAttribute('aria-pressed')) !== 'false') fail('the button does not say that sound is off');
+  await button.click();
+  await page.waitForTimeout(700);
+  if ((await button.getAttribute('aria-pressed')) !== 'true') fail('the button does not say that sound is on');
+  if ((await files()) !== 7) fail(`${await files()} sounds fetched, not 7`);
+  const state = () => page.evaluate(() => window.__contexts[0]?.state);
+  if ((await state()) !== 'running') fail(`the sound is ${await state()}`);
+  const hide = (hidden) =>
+    page.evaluate((value) => {
+      Object.defineProperty(document, 'hidden', { value, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+  await hide(true);
+  await page.waitForTimeout(200);
+  if ((await state()) !== 'suspended') fail('sound goes on in a hidden tab');
+  await hide(false);
+  await page.waitForTimeout(200);
+  if ((await state()) !== 'running') fail('sound does not come back with the tab');
+  await button.click();
+  await page.waitForTimeout(200);
+  if ((await state()) !== 'suspended') fail('the button does not turn the sound off');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  if ((await state()) !== 'closed') fail('the sound stays open after closing');
+  if (errors.length) fail(`console errors: ${errors.join(' | ')}`);
+});
+
 const { base, close } = await serve();
 await mkdir(shots, { recursive: true });
 const browser = await launch();
