@@ -2,6 +2,7 @@
 //   npm run presentation-capture -- compare [scene numbers, e.g. 1,2]   next to the approved frames
 //   npm run presentation-capture -- frames 14,15.5,17 [--upright]       any moments, as one sheet
 //   npm run presentation-capture -- video --from 0 --to 24 --fps 30 --out clip.mp4 [--upright]
+//   npm run presentation-capture -- poster products|name [--size 2400x1350] [--out file.png]
 // Draws moments of the built presentation through ?capture=1. Sheets go to tmp/qa/.
 // FRAMES_DIR: the approved frames (default: ../job-hunt/portfolio/presentation-frames).
 import { existsSync } from 'node:fs';
@@ -18,7 +19,7 @@ const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: { upright: { type: 'boolean', default: false }, locale: { type: 'string', default: 'tr' }, out: { type: 'string' },
     from: { type: 'string', default: '0' }, to: { type: 'string', default: '60' }, fps: { type: 'string', default: '60' },
-    scale: { type: 'string', default: '1' }, frames: { type: 'string' },
+    scale: { type: 'string', default: '1' }, frames: { type: 'string' }, size: { type: 'string', default: '2400x1350' },
   },
 });
 const [mode, list] = positionals;
@@ -37,7 +38,7 @@ async function openScene(scale = 1) {
   await page.waitForFunction(() => window.__renderAt, null, { timeout: 30_000 });
   return page;
 }
-const page = mode === 'video' ? null : await openScene();
+const page = mode === 'video' || mode === 'poster' ? null : await openScene();
 const shoot = async (t) => {
   await page.evaluate((at) => window.__renderAt(at), t);
   return page.screenshot();
@@ -68,6 +69,17 @@ if (mode === 'compare') {
   const rows = [];
   while (shots.length) rows.push(Array.from({ length: columns }, () => shots.shift()));
   await sheet(rows, values.out ?? join(qa, 'frames.png'));
+} else if (mode === 'poster') {
+  // A page of its own size; the canvas is drawn at twice that for sharp edges.
+  const [width, height] = values.size.split('x').map(Number);
+  const tab = await browser.newPage({ viewport: { width: width / 2, height: height / 2 }, deviceScaleFactor: 2, colorScheme: 'dark' });
+  tab.on('pageerror', (error) => console.log('[pageerror]', error.message));
+  await tab.goto(`${base}${values.locale === 'tr' ? '/tr' : ''}/presentation/?capture=1`);
+  await tab.waitForFunction(() => window.__renderPoster, null, { timeout: 30_000 });
+  await tab.evaluate((name) => window.__renderPoster(name), list);
+  const file = values.out ?? join(qa, `poster-${list}.png`);
+  await tab.screenshot({ path: file });
+  console.log(file);
 } else if (mode === 'video') {
   // Three pages work through the missing frames together, so a stopped run goes on where it was.
   const [from, to, fps] = [values.from, values.to, values.fps].map(Number);
@@ -96,7 +108,7 @@ if (mode === 'compare') {
     console.log(values.out);
   }
 } else {
-  console.error('Pass compare, frames or video.');
+  console.error('Pass compare, frames, video or poster.');
   process.exitCode = 1;
 }
 await browser.close();

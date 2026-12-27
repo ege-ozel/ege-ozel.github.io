@@ -3,7 +3,13 @@
 import sharp from 'sharp';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { createServer } from 'vite';
 import { launch, openPage, root, runAll, serve, typeIssues } from './check-kit.mjs';
+
+const vite = await createServer({ root, server: { middlewareMode: true }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true } });
+const { projects } = await vite.ssrLoadModule('/src/data/projects.ts');
+const { profile } = await vite.ssrLoadModule('/src/data/profile.ts');
+await vite.close();
 
 const shots = join(root, 'tmp/qa');
 const viewports = { phone: { width: 375, height: 812 }, tablet: { width: 768, height: 1024 }, desktop: { width: 1440, height: 900 } };
@@ -244,6 +250,126 @@ check('choosing a Grocery screen', async ({ open, fail }) => {
   if ((await page.getAttribute('dialog.stage [data-front="1"]', 'aria-pressed')) !== 'true') fail('the meal plan is not marked as chosen');
   if (!(await page.locator('dialog.stage [data-control="resume"]').isVisible())) fail('no way to continue');
 });
+
+/** Stops the clock and goes to the start of a scene. */
+async function goTo(page, scene) {
+  if ((await now(page)).mode === 'playing') await page.keyboard.press('Space');
+  for (let i = 0; i < 7 && (await now(page)).scene !== scene; i++) {
+    await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(80);
+  }
+}
+const drag = (page, control, value) =>
+  page.locator(`dialog.stage [data-control="${control}"]`).evaluate((input, v) => {
+    input.value = String(v);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }, value);
+const shown = (page, text) =>
+  page.evaluate((wanted) => {
+    const visible = (el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+    return [...document.querySelectorAll('dialog.stage .ov p, dialog.stage .ov-label, dialog.stage .ov output')].some((el) => el.textContent === wanted && visible(el));
+  }, text);
+
+check('TrackMesh follows its slider', async ({ open, fail }) => {
+  const { page, errors } = await open(paths.tr, viewports.desktop);
+  await start(page);
+  await goTo(page, 'trackmesh');
+  for (const [value, title, label] of [
+    [0.3, '4 MiB’lık parçalar', 'Studio A'],
+    [0.5, 'Değişen parça, 4 MiB', 'Studio B'],
+    [0.775, 'Yalnız 4 MiB gider', 'Değişen parça, 4 MiB'],
+    [1, 'Önce gör, sonra değiştir', 'Studio B'],
+  ]) {
+    await drag(page, 'share', value);
+    await page.waitForTimeout(80);
+    for (const text of [title, label, '96 MiB’lık örnek dosya', 'Erken önizleme 0.1.0']) {
+      if (!(await shown(page, text))) fail(`at ${value} "${text}" is not visible`);
+    }
+  }
+  const slider = page.locator('dialog.stage [data-control="share"]');
+  await slider.focus();
+  for (let i = 0; i < 90; i++) await page.keyboard.press('ArrowLeft');
+  await page.waitForTimeout(80);
+  if (Math.abs(Number(await slider.inputValue()) - 0.55) > 0.011) fail(`ninety arrow presses lead to ${await slider.inputValue()}, not 0.55`);
+  if ((await slider.getAttribute('aria-valuetext')) !== 'Değişen parça, 4 MiB') fail(`the slider says "${await slider.getAttribute('aria-valuetext')}"`);
+  if (errors.length) fail(`console errors: ${errors.join(' | ')}`);
+});
+
+check('changing the tempo', async ({ open, fail }) => {
+  const { page } = await open(paths.en, viewports.desktop);
+  await start(page);
+  await goTo(page, 'chronobeat');
+  await drag(page, 'tempo', 90);
+  await page.waitForTimeout(100);
+  if (!(await shown(page, '90 BPM'))) fail('the panel does not say 90 BPM');
+  // The dialog counts the beats it draws; time a few of them.
+  const beats = await page.evaluate(async () => {
+    const stage = document.querySelector('dialog.stage');
+    const at = [];
+    await new Promise((done) => {
+      const seen = new MutationObserver(() => {
+        at.push(performance.now());
+        if (at.length === 5) {
+          seen.disconnect();
+          done();
+        }
+      });
+      seen.observe(stage, { attributes: true, attributeFilter: ['data-beat'] });
+      setTimeout(done, 6000);
+    });
+    return at;
+  });
+  const gap = (beats.at(-1) - beats[0]) / (beats.length - 1);
+  if (!(Math.abs(gap - 667) < 25)) fail(`beats come every ${gap.toFixed(0)} ms, not 667`);
+});
+
+check('clicking the book opens the last scene', async ({ open, fail }) => {
+  const { page } = await open(paths.tr, viewports.desktop);
+  await start(page);
+  await goTo(page, 'click');
+  await page.mouse.click(800, 480);
+  await page.waitForTimeout(300);
+  const { t, scene, mode } = await now(page);
+  if (scene !== 'finale' || t < 53 || t > 54 || mode !== 'playing') fail(`the click led to ${scene} at ${t}, ${mode}`);
+});
+
+for (const [name, viewport] of [['desktop', viewports.desktop], ['phone', viewports.phone]]) {
+  check(`links on the last scene, ${name}`, async ({ open, fail }) => {
+    const { page } = await open(paths.tr, viewport);
+    await start(page);
+    await goTo(page, 'finale');
+    await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(200);
+    const links = await page.evaluate(() =>
+      [...document.querySelectorAll('dialog.stage .ov-link')].filter((a) => a.checkVisibility()).map((a) => {
+        const { left, top, right, bottom } = a.getBoundingClientRect();
+        return { id: a.dataset.id, href: a.getAttribute('href'), inside: left > -2 && top > -2 && right < innerWidth + 2 && bottom < innerHeight + 2, small: right - left < 24 || bottom - top < 24 };
+      }),
+    );
+    const wanted = {
+      ...Object.fromEntries(projects.map((p) => [p.id, p.links[0].href])),
+      projects: '/tr/#work',
+      cv: profile.publicCv.tr,
+      linkedin: profile.linkedin,
+      github: profile.github,
+      email: `mailto:${profile.email}`,
+    };
+    if (projects.length !== 11) fail(`${projects.length} projects in the data, the wall has 11`);
+    for (const [id, href] of Object.entries(wanted)) {
+      const link = links.find((l) => l.id === id);
+      if (link?.href !== href) fail(`${id} leads to ${link?.href}, not ${href}`);
+      else if (!link.inside) fail(`${id} lies outside the window`);
+      else if (link.small) fail(`${id} is under 24px`);
+    }
+    if (links.length !== Object.keys(wanted).length) fail(`${links.length} links`);
+    const reached = new Set();
+    for (let i = 0; i < 30; i++) {
+      await page.keyboard.press('Tab');
+      reached.add(await page.evaluate(() => document.activeElement?.dataset?.id));
+    }
+    for (const id of Object.keys(wanted)) if (!reached.has(id)) fail(`Tab does not reach ${id}`);
+  });
+}
 
 const { base, close } = await serve();
 await mkdir(shots, { recursive: true });

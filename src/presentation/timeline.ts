@@ -42,6 +42,17 @@ const BEATS = 16;
 /** The cursor presses the book. */
 export const CLICK_AT = 50.4;
 
+/**
+ * The beat that is sounding and how far it has faded, 0 to 1. While the visitor plays with the
+ * tempo it follows their clock; otherwise it is the sixteen beats of the timeline.
+ */
+export function beatAt({ t, bpm, beatTime }: { t: number; bpm: number; beatTime: number | null }): { index: number; phase: number } | null {
+  const seconds = beatTime ?? t - BEAT_START;
+  const beats = (seconds * bpm) / 60 + 1e-6;
+  if (beats < 0 || (beatTime === null && beats >= BEATS)) return null;
+  return { index: Math.floor(beats), phase: beats % 1 };
+}
+
 export type SoundId = 'pencil' | 'page' | 'chunk' | 'seal' | 'beat' | 'accent' | 'click';
 export interface Cue {
   at: number;

@@ -3,6 +3,7 @@ import { createOverlay } from './overlay';
 import { type Action, type PlayerState, reduce } from './player';
 import { createGovernor, type Tier } from './quality';
 import { createStage } from './stage';
+import type { PosterName } from './stage/poster';
 import { sceneAt } from './timeline';
 import { startView, type View } from './view';
 
@@ -10,6 +11,8 @@ declare global {
   interface Window {
     /** Capture only (?capture=1): draws one moment. */
     __renderAt?: (t: number) => Promise<void>;
+    /** Capture only: draws one arranged picture, without texts over it. */
+    __renderPoster?: (name: PosterName) => Promise<void>;
   }
 }
 
@@ -30,6 +33,7 @@ export async function openLive(
   let slow = false;
 
   const pointer: [number, number] = [0, 0];
+  let hovering: string | null = null;
   // Frames still to draw while nothing plays, so easing settles and an idle scene costs nothing.
   let pending = 0;
   const wake = () => {
@@ -59,6 +63,10 @@ export async function openLive(
       explore({ bpm, beatTime: (beats * 60) / bpm });
     },
     setFront: (front) => explore({ front }),
+    setHover(id) {
+      hovering = id;
+      wake();
+    },
     close: () => dialog.close(),
   });
   dialog.prepend(canvas);
@@ -80,6 +88,11 @@ export async function openLive(
       view = { ...startView, t };
       stage.render(view);
       refresh();
+      await new Promise(requestAnimationFrame);
+    };
+    window.__renderPoster = async (name) => {
+      dialog.querySelector('.ov')?.remove();
+      stage.poster(name);
       await new Promise(requestAnimationFrame);
     };
     return { dispose: () => stage.dispose() };
@@ -105,6 +118,9 @@ export async function openLive(
       t: state.t,
       fronts: view.fronts.map((w, i) => w + ((i === view.front ? 1 : 0) - w) * shift) as View['fronts'],
       beatTime: beating ? view.beatTime! + Math.min(ms, 100) / 1000 : view.beatTime,
+      // The last card stays lit while its light fades.
+      hover: hovering ?? view.hover,
+      lit: hovering && hovering !== view.hover ? 0 : view.lit + ((hovering ? 1 : 0) - view.lit) * shift,
       pointer: [view.pointer[0] + (pointer[0] - view.pointer[0]) * ease, view.pointer[1] + (pointer[1] - view.pointer[1]) * ease],
     };
     stage.render(view);
@@ -135,12 +151,22 @@ export async function openLive(
   const onPointerDown = (event: PointerEvent) => {
     if (event.pointerType === 'touch') touch = { id: event.pointerId, x: event.clientX, y: event.clientY };
   };
+  /** In the click scene, pressing the book does what the cursor in the story does. */
+  const pressBook = () => {
+    if (sceneAt(state.t).id !== 'click') return;
+    dispatch({ type: 'next' });
+    dispatch({ type: 'resume' });
+  };
   const onPointerUp = (event: PointerEvent) => {
-    if (!touch || touch.id !== event.pointerId) return;
+    if (!touch || touch.id !== event.pointerId) {
+      if (event.button === 0) pressBook();
+      return;
+    }
     const dx = event.clientX - touch.x;
     const dy = event.clientY - touch.y;
     touch = null;
     if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) dispatch({ type: dx < 0 ? 'next' : 'previous' });
+    else if (Math.hypot(dx, dy) < 12) pressBook();
   };
   const onKey = (event: KeyboardEvent) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;

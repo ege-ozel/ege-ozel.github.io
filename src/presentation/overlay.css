@@ -314,8 +314,8 @@
   position: absolute;
   top: 0;
   left: 0;
-  padding: 5px 12px;
-  border-radius: 7px;
+  padding: 6px 13px;
+  border-radius: 8px;
   background: rgb(16 15 14 / 0.8);
   font-size: var(--fs-small);
   font-weight: var(--fw-medium);
@@ -330,6 +330,27 @@
 .ov-link {
   position: absolute;
   border-radius: 8px;
+}
+
+.ov-chips {
+  position: absolute;
+  inset: auto 8px calc(max(12px, env(safe-area-inset-bottom)) + 18px);
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+
+.ov-chip {
+  position: static;
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  padding: 0 11px;
+  background: rgb(16 15 14 / 0.86);
+  color: #f2f2f5;
+  font-size: var(--fs-small);
+  font-weight: var(--fw-medium);
+  text-decoration: none;
 }
 
 .ov-slow {

@@ -1,4 +1,5 @@
 import type { Tier } from './quality';
+import type { PosterName } from './stage/poster';
 
 /** Everything a frame is drawn from. The same view always gives the same picture. */
 export interface View {
@@ -10,11 +11,14 @@ export interface View {
   front: 0 | 1 | 2;
   /** How far each Grocery screen is in front, 0 to 1; eased while they change places. */
   fronts: [number, number, number];
+  /** The project under the pointer or the keyboard focus on the last frame, and how far it is lit. */
+  hover: string | null;
+  lit: number;
   /** -1 to 1 across and up the window, eased. */
   pointer: [number, number];
 }
 
-export const startView: View = { t: 0, bpm: 120, beatTime: null, front: 0, fronts: [1, 0, 0], pointer: [0, 0] };
+export const startView: View = { t: 0, bpm: 120, beatTime: null, front: 0, fronts: [1, 0, 0], hover: null, lit: 0, pointer: [0, 0] };
 
 /** A link that lies over something in the scene, in CSS pixels. */
 export interface Hotspot {
@@ -25,6 +29,8 @@ export interface Hotspot {
   y: number;
   w: number;
   h: number;
+  /** Shown as a button in the row at the bottom, where its line in the scene is too small to touch. */
+  chip?: boolean;
 }
 
 /** A small text that follows something in the scene, in CSS pixels. */
@@ -39,6 +45,8 @@ export interface Label {
 
 export interface Stage {
   render(view: View): void;
+  /** Capture only: draws one of the arranged still pictures. The stage cannot play afterwards. */
+  poster(name: PosterName): void;
   resize(width: number, height: number, dpr: number): void;
   setTier(tier: Tier): void;
   hotspots(): Hotspot[];

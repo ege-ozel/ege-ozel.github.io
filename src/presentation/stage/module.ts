@@ -11,6 +11,8 @@ export type Project = (x: number, y: number, z: number) => { x: number; y: numbe
 export interface SceneModule {
   group: Group;
   update(view: View, state: { local: number; upright: boolean }): void;
+  /** Hides what only makes sense inside the story, for the arranged still pictures. */
+  still?(): void;
   labels?(view: View, project: Project): Label[];
   hotspots?(view: View, project: Project): Hotspot[];
 }

@@ -3,13 +3,15 @@ import { copy } from './copy';
 import './overlay.css';
 import type { Action, PlayerState } from './player';
 import { CHANGED, CHUNKS, shareAt, shareState, timeForShare } from './share';
-import { DRAW_FROM, DRAW_TO, ramp, type SceneId, sceneAt, scenes } from './timeline';
+import { beatAt, DRAW_FROM, DRAW_TO, ramp, type SceneId, sceneAt, scenes } from './timeline';
 import type { Hotspot, Label, View } from './view';
 
 export interface Handlers {
   dispatch(action: Action): void;
   setBpm(bpm: number): void;
   setFront(front: 0 | 1 | 2): void;
+  /** The project link under the pointer or the focus; null when it leaves. */
+  setHover(id: string | null): void;
   close(): void;
 }
 
@@ -83,7 +85,8 @@ export function createOverlay(root: HTMLElement, locale: Locale, handlers: Handl
   // Seen from this close only the tip is sharp.
   const blur = el('div', { class: 'ov-blur', 'aria-hidden': 'true' });
   const labelLayer = el('div', { class: 'ov-labels', 'aria-hidden': 'true' });
-  const linkLayer = el('nav', { class: 'ov-links', 'aria-label': c.projects });
+  const chips = el('div', { class: 'ov-chips' });
+  const linkLayer = el('nav', { class: 'ov-links', 'aria-label': c.projects }, chips);
 
   /** A slider that takes over the scene: the first touch stops the clock. */
   const slider = (control: string, label: string, min: number, max: number, step: number, onInput: (value: number) => void) => {
@@ -206,10 +209,13 @@ export function createOverlay(root: HTMLElement, locale: Locale, handlers: Handl
         if (changed('bpm', view.bpm)) tempoValue.textContent = `${view.bpm} BPM`;
       }
 
+      const beat = scene.id === 'chronobeat' ? beatAt(view) : null;
+      if (changed('beat', beat?.index)) root.dataset.beat = String(beat?.index ?? '');
+
       for (const label of labels) {
         let node = labelNodes.get(label.id);
         if (!node) {
-          node = el('span', { class: label.bright ? 'ov-label ov-label--bright' : 'ov-label' }, label.text);
+          node = el('span', { class: label.bright ? 'ov-label ov-label--bright' : 'ov-label', 'data-id': label.id }, label.text);
           labelNodes.set(label.id, node);
           labelLayer.append(node);
         }
@@ -226,10 +232,21 @@ export function createOverlay(root: HTMLElement, locale: Locale, handlers: Handl
             node.target = '_blank';
             node.rel = 'noopener noreferrer';
           }
+          for (const type of ['pointerenter', 'focus']) node.addEventListener(type, () => handlers.setHover(spot.id));
+          for (const type of ['pointerleave', 'blur']) node.addEventListener(type, () => handlers.setHover(null));
           linkNodes.set(spot.id, node);
           linkLayer.append(node);
         }
         node.hidden = false;
+        // Turning the phone moves a link between the scene and the row.
+        if (node.classList.contains('ov-chip') !== Boolean(spot.chip)) {
+          node.classList.toggle('ov-chip', spot.chip);
+          node.textContent = spot.chip ? spot.label : '';
+          node.style.cssText = '';
+          if (spot.chip) chips.append(node);
+          else chips.after(node);
+        }
+        if (spot.chip) continue;
         node.style.cssText = `left:${spot.x.toFixed(1)}px;top:${spot.y.toFixed(1)}px;width:${spot.w.toFixed(1)}px;height:${spot.h.toFixed(1)}px`;
       }
       for (const [id, node] of linkNodes) if (!hotspots.some((h) => h.id === id)) node.hidden = true;

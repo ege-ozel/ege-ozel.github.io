@@ -3,7 +3,7 @@ import {
   Vector3, WebGLRenderer,
 } from 'three';
 import type { Locale } from '../../types';
-import { lightAt } from '../light';
+import { GOLD, lightAt, TEAL } from '../light';
 import type { Tier } from '../quality';
 import { ramp, type SceneId, scenes } from '../timeline';
 import { type Stage, startView, type View } from '../view';
@@ -11,9 +11,16 @@ import { type Book, createBook, type Spread } from './book';
 import { createKit } from './materials';
 import type { Project, SceneModule } from './module';
 import { firstTip, poseAt } from './poses';
+import { arrange, createBackdrop, type PosterName, posters } from './poster';
+import { copy } from '../copy';
+import { CARDS } from '../layout';
+import { createChronobeat } from './scenes/chronobeat';
+import { createClick } from './scenes/click';
 import { createCloser } from './scenes/closer';
+import { createFinale } from './scenes/finale';
 import { createGrocery } from './scenes/grocery';
 import { createSketch } from './scenes/sketch';
+import { createTrackmesh } from './scenes/trackmesh';
 
 // AgX alone is flat; the approved frames use its higher-contrast look. Same curve, a little steeper
 // and with a little more colour.
@@ -70,9 +77,10 @@ export async function createStage(
   const kit = createKit(renderer);
   const page = (name: string) => kit.picture(`${TEX}/${name}.webp`);
   const screen = (name: string) => kit.picture(`/media/grocery-case/${name}-390.webp`);
-  const [grocery, trackmesh, chronobeat, nameLeft, nameRight, sketch, list, plan, suggestions] = await Promise.all([
+  const [grocery, trackmesh, chronobeat, nameLeft, nameRight, sketch, list, plan, suggestions, ...cards] = await Promise.all([
     page(`grocery-${locale}`), page(`trackmesh-${locale}`), page(`chronobeat-${locale}`), page('name-left'), page(`name-${locale}`),
     page('sketch'), screen('list'), screen('plan'), screen('suggestions'),
+    ...CARDS.map(({ id }) => page(`card-${id}`)),
   ]);
   const book = createBook(kit, {
     sketch: { left: null, right: null },
@@ -111,6 +119,10 @@ export async function createStage(
     closer: createCloser(kit),
     sketch: createSketch(kit, book.page, { sketch, list }),
     grocery: createGrocery(kit, [list, plan, suggestions]),
+    trackmesh: createTrackmesh(kit, copy[locale]),
+    chronobeat: createChronobeat(kit, book.page),
+    click: createClick(kit, book.page, copy[locale]),
+    finale: createFinale(kit, locale, cards),
   };
   const modules = scenes.flatMap((own) => {
     const module = parts[own.id];
@@ -155,12 +167,12 @@ export async function createStage(
     fill.color.set(light.key);
     fill.intensity = light.keyPower * (0.42 - 0.05 * near);
     front.color.set(light.key);
-    front.intensity = light.keyPower * 0.62 * (1 - 0.8 * near);
-    for (const [lamp, color, power] of [[back!, light.right, 12], [side!, light.right, 9], [leftNear!, light.left, 9], [leftFar!, light.left, 8]] as const) {
+    front.intensity = light.keyPower * (0.62 + 0.75 * ramp(t, 25, 27) * (1 - ramp(t, 38.5, 40))) * (1 - 0.8 * near);
+    for (const [lamp, color, power] of [[back!, light.right, 12], [side!, light.right, 9], [leftNear!, light.left, 9], [leftFar!, light.left, 2 + 9 * wide]] as const) {
       // On paper the interface gold turns orange; lamps lean towards yellow to look the same.
       lamp.color.set(color);
       lamp.color.g += 0.11 * Math.max(0, lamp.color.r - lamp.color.b);
-      lamp.intensity = power * (1 - 0.85 * near) * (1 + 0.7 * wide) * (color === light.right ? light.rightPower : light.leftPower);
+      lamp.intensity = power * (1 - 0.85 * near) * (1 + 1.7 * wide) * (color === light.right ? light.rightPower : light.leftPower);
     }
     back!.position.set(0.1 + 1.1 * wide, 3.4 - 7.4 * wide, 3 - 1.5 * wide);
     side!.position.set(3.4 + 1.3 * wide, 1.2 - 0.2 * wide, 1.6 - 0.1 * wide);
@@ -212,6 +224,37 @@ export async function createStage(
   return {
     render(next) {
       update(next);
+      renderer.render(scene, camera);
+    },
+    poster(name: PosterName) {
+      const { camera: shot, ...places } = posters[name];
+      update({ ...startView, t: name === 'name' ? 58.5 : 10 });
+      for (const { module } of modules) module.group.visible = false;
+      if (name === 'products') book.show('sketch', 'sketch', 1);
+      for (const [id, t] of [['grocery', 20], ['trackmesh', 36.35], ['chronobeat', 45]] as const) {
+        const module = parts[id]!;
+        module.update({ ...startView, t }, { local: 0, upright: false });
+        module.still?.();
+        arrange(module.group, places[id]);
+      }
+      scene.add(createBackdrop(kit));
+      // Teal from the left, gold from the right and behind; a quiet warm key.
+      const lamps = [[leftNear!, TEAL, 16, [-4.2, -0.8, 1.6]], [side!, GOLD, 18, [4, -0.4, 1.6]], [back!, GOLD, 22, [0.9, 3.1, 3.2]], [leftFar!, TEAL, 16, [-2.6, 2.9, 2.6]]] as const;
+      for (const [lamp, color, power, at] of lamps) {
+        lamp.color.set(color);
+        lamp.intensity = power;
+        lamp.position.set(at[0], at[1], at[2]);
+      }
+      key.color.set('#ffe6d8');
+      key.intensity = 58;
+      key.position.set(-3, -0.6, 5);
+      key.target.position.set(0, 0.4, 0);
+      fill.intensity = 0.3;
+      front.intensity = 0.8;
+      camera.position.set(...shot.position);
+      camera.lookAt(point.set(...shot.target));
+      camera.fov = (2 * Math.atan(18 / shot.lens / Math.min(camera.aspect, 16 / 9)) * 180) / Math.PI;
+      camera.updateProjectionMatrix();
       renderer.render(scene, camera);
     },
     resize(width, height, dpr) {
