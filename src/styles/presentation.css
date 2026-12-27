@@ -18,6 +18,11 @@
   margin-top: var(--s-3);
 }
 
+.pres .btn {
+  font-family: inherit;
+  cursor: pointer;
+}
+
 .pres [hidden] {
   display: none;
 }

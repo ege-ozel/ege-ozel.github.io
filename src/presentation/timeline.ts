@@ -31,6 +31,10 @@ export function ramp(t: number, from: number, to: number): number {
   return x * x * (3 - 2 * x);
 }
 
+/** The pencil draws, and the drawing turns into the real screen, between these moments. */
+export const DRAW_FROM = 5.6;
+export const DRAW_TO = 12.6;
+
 /** The metronome runs at 120 BPM from here, 16 beats. */
 export const BEAT_START = 41;
 export const BPM = 120;

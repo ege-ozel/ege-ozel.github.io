@@ -54,6 +54,7 @@ export async function openPage(browser, url, viewport, options = {}) {
   // The site follows the system theme; the main checks run dark, the theme block below runs light.
   const context = await browser.newContext({ viewport, colorScheme: 'dark', ...options });
   const page = await context.newPage();
+  page.setDefaultTimeout(12_000);
   const errors = [];
   page.on('console', (msg) => msg.type() === 'error' && errors.push(msg.text()));
   page.on('pageerror', (err) => errors.push(err.message));

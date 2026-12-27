@@ -1,0 +1,336 @@
+/* What lies over the live scene. The scene looks the same in both themes, so its colours are fixed:
+   near-black panels, the two light colours (gold and teal) and white. Arrives with the scene. */
+.stage {
+  --gold: #f3a220;
+  --gold-hot: #f4da42;
+  --teal: #69d8cc;
+  --ink: #f2f2f5;
+  --panel: rgb(16 15 14 / 0.92);
+  font-size: var(--fs-body);
+}
+
+.stage:focus {
+  outline: none;
+}
+
+.stage [hidden] {
+  display: none;
+}
+
+.stage__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: pinch-zoom;
+}
+
+.ov {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: var(--ink);
+}
+
+.ov button,
+.ov a,
+.ov input {
+  pointer-events: auto;
+}
+
+.ov :focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.ov-title {
+  position: absolute;
+  top: clamp(64px, 9vh, 104px);
+  left: clamp(20px, 5vw, 96px);
+  margin: 0;
+  color: #fff1d6;
+  font-size: var(--fs-display);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-display);
+  letter-spacing: var(--tr-display);
+}
+
+.ov-controls {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  display: flex;
+  gap: 8px;
+}
+
+.ov-btn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid rgb(242 242 245 / 0.22);
+  border-radius: 50%;
+  background: rgb(16 15 14 / 0.72);
+  color: inherit;
+  cursor: pointer;
+  transition: border-color var(--t-fast) var(--ease);
+}
+
+.ov-btn:hover {
+  border-color: rgb(242 242 245 / 0.6);
+}
+
+/* Seven parts, each filling with its own scene's colour. */
+.ov-progress {
+  position: absolute;
+  right: 3%;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  left: 3%;
+  display: flex;
+  gap: 5px;
+}
+
+.ov-progress span {
+  flex: 1;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgb(242 242 245 / 0.22);
+}
+
+.ov-progress i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #d98712, var(--gold));
+  transform: scaleX(var(--done, 0));
+  transform-origin: left;
+}
+
+.ov-progress [data-scene='sketch'] i {
+  background: linear-gradient(90deg, var(--gold), var(--teal));
+}
+
+.ov-progress [data-scene='trackmesh'] i {
+  background: linear-gradient(90deg, #2f9c90, var(--teal));
+}
+
+.ov-progress [data-scene='click'] i {
+  background: #fff;
+}
+
+.ov-progress [data-scene='finale'] i {
+  background: linear-gradient(90deg, var(--teal), var(--gold));
+}
+
+.ov-panel {
+  position: absolute;
+  bottom: calc(max(18px, env(safe-area-inset-bottom)) + 26px);
+  left: 50%;
+  display: grid;
+  gap: 10px;
+  width: min(420px, calc(100vw - 32px));
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: var(--panel);
+  transform: translateX(-50%);
+}
+
+.ov-panel p {
+  margin: 0;
+}
+
+.ov-panel--sketch {
+  width: min(320px, calc(100vw - 32px));
+  padding-block: 4px;
+}
+
+.ov-panel--grocery {
+  display: flex;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  gap: 4px;
+  padding: 4px;
+}
+
+.ov-panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 16px;
+}
+
+.ov-panel__title {
+  font-size: var(--fs-lead);
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--tr-heading);
+  line-height: var(--lh-snug);
+}
+
+.ov-note {
+  color: #c4bfb6;
+  font-size: var(--fs-small);
+}
+
+.ov-value {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 900px) {
+  .ov-panel--trackmesh {
+    right: 4%;
+    left: auto;
+    width: 460px;
+    transform: none;
+  }
+
+  .ov-panel--chronobeat {
+    left: 67%;
+  }
+}
+
+.ov-tab {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: #c4bfb6;
+  font: inherit;
+  font-size: var(--fs-small);
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+}
+
+.ov-tab:hover {
+  color: var(--ink);
+}
+
+.ov-tab[aria-pressed='true'] {
+  background: rgb(243 162 32 / 0.18);
+  color: #ffd98f;
+}
+
+/* The 24 parts of the example file; the changed one glows from inside. */
+.ov-cells {
+  display: grid;
+  grid-template-columns: repeat(24, 1fr);
+  gap: 3px;
+}
+
+.ov-cells i {
+  height: 26px;
+  border-radius: 3px;
+  background: #262220;
+  transition: background-color var(--t-base) var(--ease);
+}
+
+.ov-cells .is-on {
+  background: #443e3a;
+}
+
+.ov-cells .is-changed {
+  background: linear-gradient(var(--gold), var(--gold-hot) 50%, var(--gold));
+  box-shadow: 0 0 14px rgb(243 162 32 / 0.65);
+}
+
+.ov-range {
+  width: 100%;
+  height: 40px;
+  margin: 0;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+}
+
+.ov-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--fill, var(--gold)) var(--at, 0%), rgb(242 242 245 / 0.24) var(--at, 0%));
+}
+
+.ov-range::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--fill, var(--gold)) var(--at, 0%), rgb(242 242 245 / 0.24) var(--at, 0%));
+}
+
+.ov-range::-webkit-slider-thumb {
+  width: 18px;
+  height: 18px;
+  margin-top: -7px;
+  appearance: none;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.ov-range::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.ov-panel--trackmesh .ov-range {
+  --fill: var(--teal);
+}
+
+.ov-pill {
+  position: absolute;
+  top: calc(max(12px, env(safe-area-inset-top)) + 56px);
+  right: max(12px, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  color: #14110d;
+  font: inherit;
+  font-size: var(--fs-small);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+
+.ov-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 5px 12px;
+  border-radius: 7px;
+  background: rgb(16 15 14 / 0.8);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-medium);
+  white-space: nowrap;
+}
+
+.ov-label--bright {
+  background: #fff;
+  color: #14110d;
+}
+
+.ov-link {
+  position: absolute;
+  border-radius: 8px;
+}
+
+.ov-slow {
+  position: absolute;
+  top: calc(max(12px, env(safe-area-inset-top)) + 56px);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: var(--panel);
+  font-size: var(--fs-small);
+  transform: translateX(-50%);
+}

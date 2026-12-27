@@ -1,0 +1,147 @@
+import type { Locale } from '../types';
+import { createOverlay } from './overlay';
+import { type Action, type PlayerState, reduce } from './player';
+import { createGovernor, type Tier } from './quality';
+import { createStage } from './stage';
+import { sceneAt } from './timeline';
+import { startView, type View } from './view';
+
+/** Runs the scene inside an open dialog: time, input and drawing. */
+export async function openLive(
+  dialog: HTMLDialogElement,
+  locale: Locale,
+  options: { onLost(t: number): void },
+): Promise<{ dispose(): void }> {
+  const canvas = document.createElement('canvas');
+  canvas.className = 'stage__canvas';
+  let state: PlayerState = { t: 0, mode: 'playing' };
+  let view: View = { ...startView, pointer: [0, 0] };
+  const tier: Tier = 'high';
+  const stage = await createStage(canvas, { locale, tier, onLost: () => options.onLost(state.t) });
+  const governor = createGovernor(tier);
+  let drawn: Tier = tier;
+  let slow = false;
+
+  const pointer: [number, number] = [0, 0];
+  // Frames still to draw while nothing plays, so easing settles and an idle scene costs nothing.
+  let pending = 0;
+  const wake = () => {
+    pending = 45;
+  };
+
+  const refresh = () => overlay.update(state, view, stage.hotspots(), stage.labels());
+  const dispatch = (action: Action) => {
+    state = reduce(state, action);
+    // Playing on returns what the visitor changed to the timeline.
+    if (state.mode === 'playing') view = { ...view, bpm: startView.bpm, beatTime: null, front: 0 };
+    view = { ...view, t: state.t };
+    wake();
+    refresh();
+  };
+  const explore = (change: Partial<View>) => {
+    state = reduce(state, { type: 'explore' });
+    view = { ...view, ...change };
+    wake();
+    refresh();
+  };
+  const overlay = createOverlay(dialog, locale, {
+    dispatch,
+    setBpm(bpm) {
+      // Keep the place inside the beat, so the ring does not jump while the slider moves.
+      const beats = ((view.beatTime ?? 0) * view.bpm) / 60;
+      explore({ bpm, beatTime: (beats * 60) / bpm });
+    },
+    setFront: (front) => explore({ front }),
+    close: () => dialog.close(),
+  });
+  dialog.prepend(canvas);
+  dialog.querySelector('.stage__loading')?.remove();
+
+  const resize = () => {
+    stage.resize(dialog.clientWidth, dialog.clientHeight, devicePixelRatio);
+    wake();
+  };
+  const resizeObserver = new ResizeObserver(resize);
+  resizeObserver.observe(dialog);
+  resize();
+
+  let frame = 0;
+  let last = performance.now();
+  // The first frames compile shaders and upload pictures; they say nothing about speed.
+  let warmup = 30;
+  const loop = (time: number) => {
+    frame = requestAnimationFrame(loop);
+    const ms = time - last;
+    last = time;
+    const beating = state.mode === 'exploring' && sceneAt(state.t).id === 'chronobeat' && view.beatTime !== null;
+    if (state.mode === 'playing') state = reduce(state, { type: 'tick', dt: ms / 1000 });
+    else if (!beating && pending-- <= 0) return;
+
+    const ease = 1 - Math.exp(-ms / 180);
+    view = {
+      ...view,
+      t: state.t,
+      beatTime: beating ? view.beatTime! + Math.min(ms, 100) / 1000 : view.beatTime,
+      pointer: [view.pointer[0] + (pointer[0] - view.pointer[0]) * ease, view.pointer[1] + (pointer[1] - view.pointer[1]) * ease],
+    };
+    stage.render(view);
+    refresh();
+
+    if (warmup > 0) warmup -= 1;
+    else if (!slow && ms < 1000) {
+      const next = governor.frame(ms);
+      if (next === 'video') {
+        slow = true;
+        overlay.showSlow();
+      } else if (next !== drawn) {
+        drawn = next;
+        stage.setTier(next);
+      }
+    }
+  };
+  frame = requestAnimationFrame(loop);
+  refresh();
+
+  const onPointerMove = (event: PointerEvent) => {
+    if (event.pointerType === 'touch') return;
+    pointer[0] = (event.clientX / innerWidth) * 2 - 1;
+    pointer[1] = 1 - (event.clientY / innerHeight) * 2;
+    wake();
+  };
+  let touch: { id: number; x: number; y: number } | null = null;
+  const onPointerDown = (event: PointerEvent) => {
+    if (event.pointerType === 'touch') touch = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  };
+  const onPointerUp = (event: PointerEvent) => {
+    if (!touch || touch.id !== event.pointerId) return;
+    const dx = event.clientX - touch.x;
+    const dy = event.clientY - touch.y;
+    touch = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) dispatch({ type: dx < 0 ? 'next' : 'previous' });
+  };
+  const onKey = (event: KeyboardEvent) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const on = event.target instanceof Element ? event.target : null;
+    if (event.key === ' ') {
+      if (on?.closest('button, a')) return;
+      event.preventDefault();
+      dispatch({ type: 'toggle' });
+    } else if ((event.key === 'ArrowRight' || event.key === 'ArrowLeft') && !on?.closest('input')) {
+      event.preventDefault();
+      dispatch({ type: event.key === 'ArrowRight' ? 'next' : 'previous' });
+    }
+  };
+  dialog.addEventListener('pointermove', onPointerMove);
+  canvas.addEventListener('pointerdown', onPointerDown);
+  canvas.addEventListener('pointerup', onPointerUp);
+  dialog.addEventListener('keydown', onKey);
+
+  return {
+    dispose() {
+      cancelAnimationFrame(frame);
+      resizeObserver.disconnect();
+      overlay.dispose();
+      stage.dispose();
+    },
+  };
+}

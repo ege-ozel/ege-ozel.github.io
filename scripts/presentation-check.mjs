@@ -47,6 +47,131 @@ check('page without JavaScript', async ({ open, fail }) => {
   if (!(await page.locator('[data-present="video"]').isVisible())) fail('the video link is missing');
 });
 
+/** What the running presentation says about itself: scene, mode and time in tenths of a second. */
+const now = (page) =>
+  page.evaluate(() => {
+    const d = document.querySelector('dialog.stage');
+    return d ? { scene: d.dataset.scene, mode: d.dataset.mode, t: Number(d.dataset.t) } : null;
+  });
+const ready = (page) => page.waitForSelector('dialog.stage[data-scene]', { timeout: 20000 });
+async function start(page) {
+  await page.click('[data-present="start"]');
+  await ready(page);
+}
+const stageRequests = (page) =>
+  page.evaluate(() => performance.getEntriesByType('resource').map((r) => r.name).filter((n) => /\/(stage|live|three)[^/]*\.js/.test(n)));
+
+check('loads the scene only after start', async ({ open, fail }) => {
+  const { page, errors } = await open(paths.en, viewports.desktop);
+  if (!(await page.locator('[data-present="start"]').isVisible())) fail('the start button is not visible');
+  if ((await stageRequests(page)).length) fail('the scene was fetched before start');
+  await start(page);
+  if (!(await stageRequests(page)).length) fail('the scene was not fetched after start');
+  const before = (await now(page)).t;
+  await page.waitForTimeout(1500);
+  const after = await now(page);
+  if (!(after.t > before)) fail(`time does not move: ${before} → ${after.t}`);
+  if (after.mode !== 'playing') fail(`mode is ${after.mode}`);
+  if (errors.length) fail(`console errors: ${errors.join(' | ')}`);
+});
+
+check('starts once on a double click', async ({ open, fail }) => {
+  const { page } = await open(paths.en, viewports.desktop);
+  await page.evaluate(() => {
+    const button = document.querySelector('[data-present="start"]');
+    button.click();
+    button.click();
+  });
+  await ready(page);
+  await page.waitForTimeout(500);
+  const count = await page.locator('dialog.stage canvas').count();
+  if (count !== 1) fail(`${count} canvases`);
+});
+
+check('stays closed when closed while loading', async ({ open, fail }) => {
+  const { page, errors } = await open(paths.en, viewports.desktop);
+  await page.route(/\/(stage|live|three)[^/]*\.js/, async (route) => {
+    await new Promise((r) => setTimeout(r, 1000));
+    await route.continue();
+  });
+  await page.click('[data-present="start"]');
+  await page.waitForSelector('dialog.stage[open]');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(3000);
+  if (await page.locator('dialog.stage, canvas').count()) fail('the scene opened after it was closed');
+  if ((await page.evaluate(() => document.activeElement?.dataset?.present)) !== 'start') fail('focus is not on start');
+  if (errors.length) fail(`console errors: ${errors.join(' | ')}`);
+});
+
+check('starts after the language switch', async ({ open, fail }) => {
+  const { page } = await open(paths.en, viewports.desktop);
+  await page.click('.lang a[hreflang="tr"]');
+  await page.waitForFunction(() => document.documentElement.lang === 'tr');
+  if (!(await page.locator('[data-present="start"]').isVisible())) fail('the start button disappeared');
+  await start(page);
+  if (!(await page.locator('dialog.stage button[aria-label="Duraklat"]').count())) fail('the controls are not in Turkish');
+});
+
+check('keyboard', async ({ open, fail }) => {
+  const { page } = await open(paths.en, viewports.desktop);
+  await start(page);
+  await page.keyboard.press('Space');
+  if ((await now(page)).mode !== 'paused') fail('space does not pause');
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(100);
+  if ((await now(page)).scene !== 'sketch') fail(`right arrow went to ${(await now(page)).scene}`);
+  await page.keyboard.press('ArrowLeft');
+  await page.waitForTimeout(100);
+  if ((await now(page)).scene !== 'closer') fail('left arrow does not go back');
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(100);
+  if ((await now(page)).mode !== 'playing') fail('space does not continue');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  if (await page.locator('dialog.stage').count()) fail('Escape does not close');
+  if ((await page.evaluate(() => document.activeElement?.dataset?.present)) !== 'start') fail('focus did not return to start');
+});
+
+check('taking over and continuing', async ({ open, fail }) => {
+  const { page } = await open(paths.en, viewports.desktop);
+  await start(page);
+  await page.keyboard.press('ArrowRight');
+  const slider = page.locator('dialog.stage input[data-control="drawing"]');
+  await slider.fill('0.5');
+  await page.waitForTimeout(100);
+  const stopped = await now(page);
+  if (stopped.mode !== 'exploring') fail(`mode is ${stopped.mode} after moving the slider`);
+  await page.waitForTimeout(400);
+  if ((await now(page)).t !== stopped.t) fail('time moves while exploring');
+  await page.click('dialog.stage [data-control="resume"]');
+  await page.waitForTimeout(400);
+  const going = await now(page);
+  if (going.mode !== 'playing' || going.t < stopped.t) fail(`continued at ${JSON.stringify(going)}, stopped at ${stopped.t}`);
+});
+
+check('phone swipe', async ({ open, fail }) => {
+  const { page } = await open(paths.tr, viewports.phone, { hasTouch: true, isMobile: true });
+  await start(page);
+  const swipe = (from, to) =>
+    page.evaluate(
+      ([a, b]) => {
+        const canvas = document.querySelector('dialog.stage canvas');
+        const send = (type, x) => canvas.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: 'touch', pointerId: 7, clientX: x, clientY: 400 }));
+        send('pointerdown', a);
+        send('pointermove', b);
+        send('pointerup', b);
+      },
+      [from, to],
+    );
+  await swipe(300, 80);
+  await page.waitForTimeout(150);
+  if ((await now(page)).scene !== 'sketch') fail(`swipe left went to ${(await now(page)).scene}`);
+  await swipe(80, 300);
+  await page.waitForTimeout(150);
+  if ((await now(page)).scene !== 'closer') fail('swipe right does not go back');
+  for (const issue of await typeIssues(page)) fail(`type: ${issue}`);
+});
+
 const { base, close } = await serve();
 await mkdir(shots, { recursive: true });
 const browser = await launch();

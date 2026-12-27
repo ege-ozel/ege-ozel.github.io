@@ -28,10 +28,11 @@ export function start(container: HTMLElement, prerendered: boolean): void {
     });
     return;
   }
-  if (page === 'presentation') {
-    // Static as well; dev server only. The buttons are wired by src/presentation/boot.ts.
+  if (import.meta.env.DEV && page === 'presentation') {
+    // Static as well, with its own script (src/entry-presentation.ts); this is only the dev-server preview.
     void import('./components/PresentationPage').then(({ PresentationPage }) => {
-      createRoot(container).render(<PresentationPage locale={locale} />);
+      flushSync(() => createRoot(container).render(<PresentationPage locale={locale} />));
+      void import('./presentation/boot').then(({ boot }) => boot());
     });
     return;
   }

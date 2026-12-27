@@ -35,6 +35,10 @@ const fontPreloads = (await readdir(join(dist, 'assets')))
   .filter((file) => /^geist-latin(-ext)?-wght-normal-.*\.woff2$/.test(file))
   .map((file) => `<link rel="preload" href="/assets/${file}" as="font" type="font/woff2" crossorigin />`);
 
+// The presentation page's own script; no other page loads it.
+const presentationScript = (await readdir(join(dist, 'assets'))).find((file) => /^presentation-.*\.js$/.test(file));
+if (!presentationScript) throw new Error('The presentation script is missing from dist/assets');
+
 function replaceOnce(html, search, replacement) {
   const matched = typeof search === 'string' ? html.includes(search) : search.test(html);
   if (!matched) throw new Error(`Template is missing ${search}`);
@@ -61,6 +65,7 @@ for (const [pageId, page] of Object.entries(pages)) {
       `<meta name="twitter:card" content="summary_large_image" />`,
       `<meta name="twitter:title" content="${escapeAttr(title)}" />`,
       `<meta name="twitter:description" content="${escapeAttr(description)}" />`,
+      ...(pageId === 'presentation' ? [`<script type="module" crossorigin src="/assets/${presentationScript}"></script>`] : []),
     ].join('\n    ');
 
     let out = template;
