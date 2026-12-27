@@ -9,6 +9,8 @@ interface Session {
 interface Opening {
   dialog: HTMLDialogElement;
   closed: boolean;
+  /** Shows the recording now; a scene that arrives later is thrown away. */
+  video: boolean;
   session: Session | null;
 }
 let opening: Opening | null = null;
@@ -21,12 +23,13 @@ export function chooseMode(env: { webgl2: boolean; saveData: boolean; reducedMot
   if (env.saveData || !env.webgl2) return 'video';
   return env.reducedMotion ? 'stills' : 'live';
 }
+const wantsLessMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const savesData = () => (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
 const readMode = () =>
   chooseMode({
     webgl2: document.createElement('canvas').getContext('webgl2') !== null,
     saveData: savesData(),
-    reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+    reducedMotion: wantsLessMotion(),
   });
 
 function openDialog(from: 'start' | 'video'): Opening {
@@ -39,7 +42,7 @@ function openDialog(from: 'start' | 'video'): Opening {
     'position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;background:#0d0f12;color:#f2f2f5';
   dialog.innerHTML = `<p role="status" class="stage__loading" style="position:absolute;inset:0;display:grid;place-items:center">${text.loading}</p>`;
   document.body.append(dialog);
-  const own: Opening = { dialog, closed: false, session: null };
+  const own: Opening = { dialog, closed: false, video: false, session: null };
   dialog.addEventListener('close', () => {
     own.closed = true;
     own.session?.dispose();
@@ -54,9 +57,13 @@ function openDialog(from: 'start' | 'video'): Opening {
   return own;
 }
 
-/** Replaces whatever the dialog shows with the recording, from the same second on. */
-function showVideo(own: Opening, from = 0): void {
-  if (own.closed) return;
+/**
+ * Replaces whatever the dialog shows with the recording, from the same second on. It starts by
+ * itself, except for people who want less motion and did not ask for the video.
+ */
+function showVideo(own: Opening, from = 0, asked = false): void {
+  if (own.closed || own.video) return;
+  own.video = true;
   own.session?.dispose();
   const text = copy[locale()];
   const shape = innerHeight > innerWidth ? '9x16' : '16x9';
@@ -73,7 +80,7 @@ function showVideo(own: Opening, from = 0): void {
     () => {
       if (from > 0) video.currentTime = Math.min(from, video.duration - 0.1);
       // A browser that refuses to start by itself still shows the controls.
-      video.play().catch(() => {});
+      if (asked || !wantsLessMotion()) video.play().catch(() => {});
     },
     { once: true },
   );
@@ -112,9 +119,9 @@ async function start(capture = false): Promise<void> {
     const session = await openLive(own.dialog, locale(), {
       capture,
       stills: mode === 'stills',
-      toVideo: (t) => showVideo(own, t),
+      toVideo: (t, asked) => showVideo(own, t, asked),
     });
-    if (own.closed) session.dispose();
+    if (own.closed || own.video) session.dispose();
     else own.session = session;
   } catch (error) {
     console.warn('The scene could not start; showing the video.', error);
@@ -130,7 +137,7 @@ export function boot(): void {
     // Opening the file in a new tab or saving it still works as with any link.
     else if (event.target.closest('[data-present="video"]') && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
       event.preventDefault();
-      if (!opening) showVideo(openDialog('video'));
+      if (!opening) showVideo(openDialog('video'), 0, true);
     }
   });
   const show = () => {

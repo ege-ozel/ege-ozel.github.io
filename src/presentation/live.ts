@@ -17,13 +17,17 @@ declare global {
   }
 }
 
+/** When the three phones and the dial are fully up, in seconds. */
+const PHONES_STAND = [17.3, 23] as const;
+const DIAL_STANDS = [41, 48.9] as const;
+
 /** Runs the scene inside an open dialog: time, input and drawing. */
 export async function openLive(
   dialog: HTMLDialogElement,
   locale: Locale,
   options: {
-    /** The scene cannot go on, or the visitor prefers the recording: show it from this second. */
-    toVideo(t: number): void;
+    /** Show the recording from this second: the scene cannot go on, or the visitor `asked` for it. */
+    toVideo(t: number, asked: boolean): void;
     /** Seven still pictures instead of motion, for people who asked for less of it. */
     stills?: boolean;
     capture?: boolean;
@@ -36,7 +40,7 @@ export async function openLive(
   let view: View = { ...startView, t: state.t };
   // A phone gets warm at full quality long before it gets slow.
   const tier: Tier = !options.capture && matchMedia('(pointer: coarse)').matches ? 'medium' : 'high';
-  const stage = await createStage(canvas, { locale, tier, onLost: () => options.toVideo(state.t) });
+  const stage = await createStage(canvas, { locale, tier, onLost: () => options.toVideo(state.t, false) });
   const governor = createGovernor(tier);
   let drawn: Tier = tier;
   let slow = false;
@@ -63,9 +67,9 @@ export async function openLive(
     wake();
     refresh();
   };
-  const explore = (change: Partial<View>) => {
-    state = reduce(state, { type: 'explore' });
-    view = { ...view, ...change };
+  const explore = (change: Partial<View>, within: readonly [number, number]) => {
+    state = reduce(state, { type: 'explore', within });
+    view = { ...view, ...change, t: state.t };
     wake();
     refresh();
   };
@@ -74,15 +78,15 @@ export async function openLive(
     setBpm(bpm) {
       // Keep the place inside the beat, so the ring does not jump while the slider moves.
       const beats = ((view.beatTime ?? 0) * view.bpm) / 60;
-      explore({ bpm, beatTime: (beats * 60) / bpm });
+      explore({ bpm, beatTime: (beats * 60) / bpm }, DIAL_STANDS);
     },
     setSound: (on) => audio.setOn(on),
-    setFront: (front) => explore({ front }),
+    setFront: (front) => explore({ front }, PHONES_STAND),
     setHover(id) {
       hovering = id;
       wake();
     },
-    toVideo: () => options.toVideo(state.t),
+    toVideo: () => options.toVideo(state.t, true),
     close: () => dialog.close(),
   });
   dialog.prepend(canvas);
@@ -176,8 +180,9 @@ export async function openLive(
   /** In the click scene, pressing the book does what the cursor in the story does. */
   const pressBook = () => {
     if (sceneAt(state.t).id !== 'click') return;
-    dispatch({ type: 'next' });
+    // Playing first: the last scene then builds up from its start.
     if (!stills) dispatch({ type: 'resume' });
+    dispatch({ type: 'next' });
   };
   const onPointerUp = (event: PointerEvent) => {
     if (!touch || touch.id !== event.pointerId) {

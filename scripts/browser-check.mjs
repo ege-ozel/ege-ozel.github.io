@@ -54,9 +54,11 @@ for (const [locale, path] of Object.entries(pages)) {
       const hidden = [];
       for (const card of await page.locator('.card').all()) {
         await card.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
-        await page.waitForTimeout(150);
-        const opacity = await card.evaluate((el) => Number(getComputedStyle(el).opacity));
-        if (opacity < 0.99) hidden.push(await card.locator('h3').textContent());
+        // Waits for the card instead of a fixed time: on a busy computer one frame can take long.
+        const shown = await page
+          .waitForFunction((el) => Number(getComputedStyle(el).opacity) >= 0.99, await card.elementHandle(), { timeout: 2000 })
+          .then(() => true, () => false);
+        if (!shown) hidden.push(await card.locator('h3').textContent());
       }
       if (hidden.length) fail(where, `cards not revealed in view: ${hidden.join(', ')}`);
       await page.addStyleTag({ content: '.card { animation: none !important; }' });
@@ -202,14 +204,13 @@ for (const [locale, path] of Object.entries(casePages)) {
       if (smallTargets.length) fail(where, `touch targets under 40px: ${smallTargets.join(', ')}`);
       await checkType(page, where);
       await page.screenshot({ path: join(shots, `case-${locale}-${name}-fold.png`) });
-      // Scroll through so the lazy screens load, then check every one did.
+      // Go to every lazy screen and wait for it, then check every one did load.
       await page.evaluate(async () => {
-        for (let y = 0; y < document.body.scrollHeight; y += 500) {
-          window.scrollTo({ top: y, behavior: 'instant' });
-          await new Promise((r) => setTimeout(r, 60));
+        for (const img of document.images) {
+          img.scrollIntoView({ block: 'center', behavior: 'instant' });
+          for (let i = 0; i < 100 && !img.complete; i++) await new Promise((r) => setTimeout(r, 30));
         }
       });
-      await page.waitForFunction(() => [...document.images].every((img) => img.complete), null, { timeout: 5000 }).catch(() => {});
       const broken = await page.evaluate(() =>
         [...document.querySelectorAll('img')].filter((img) => !(img.complete && img.naturalWidth > 0)).map((img) => img.alt),
       );

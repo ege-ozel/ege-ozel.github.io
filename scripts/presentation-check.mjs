@@ -211,6 +211,8 @@ check('the same moment is always the same picture', async ({ open, fail }) => {
 
 check('no pause when a scene appears for the first time', async ({ open, fail }) => {
   const { page } = await open(paths.tr, viewports.desktop);
+  // Only the scene: a browser that has never drawn a kind of text or line pauses once for it, on any site.
+  await page.addStyleTag({ content: '.ov { visibility: hidden }' });
   await start(page);
   await page.waitForTimeout(300);
   await page.evaluate(() => {
@@ -521,6 +523,102 @@ check('what start downloads stays under 1.5 MB', async ({ open, fail }) => {
   const total = [...sizes.values()].reduce((a, b) => a + b, 0);
   if (total > 1_500_000) fail(`${total} bytes`);
   if (total < 500_000) fail(`only ${total} bytes seen, the measurement is broken`);
+});
+
+check('taking over early waits for the thing to stand', async ({ open, fail }) => {
+  const { page } = await open(paths.en, viewports.desktop);
+  await start(page);
+  // Playing, right after the scene changes: the phones and the dial are not up yet.
+  for (const [scene, take, from] of [['grocery', () => page.click('dialog.stage [data-front="1"]'), 17.3], ['chronobeat', () => drag(page, 'tempo', 90), 41]]) {
+    for (let i = 0; i < 7 && (await now(page)).scene !== scene; i++) {
+      await page.keyboard.press('ArrowRight');
+      await page.waitForTimeout(80);
+    }
+    await take();
+    await page.waitForTimeout(100);
+    const at = await now(page);
+    if (at.mode !== 'exploring' || at.t < from) fail(`${scene} was taken over at ${at.t}, before ${from}`);
+    await page.click('dialog.stage [data-control="resume"]');
+  }
+});
+
+check('keys work after the used control goes away', async ({ open, fail }) => {
+  const { page } = await open(paths.en, viewports.desktop);
+  await start(page);
+  await goTo(page, 'grocery');
+  await page.click('dialog.stage [data-front="1"]');
+  for (const wanted of ['trackmesh', 'chronobeat', 'click', 'finale']) {
+    await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(100);
+    if ((await now(page)).scene !== wanted) return fail(`right arrow stopped before ${wanted}`);
+  }
+  await page.focus('dialog.stage .ov-link');
+  for (const wanted of ['click', 'chronobeat']) {
+    await page.keyboard.press('ArrowLeft');
+    await page.waitForTimeout(100);
+    if ((await now(page)).scene !== wanted) return fail(`left arrow stopped before ${wanted}`);
+  }
+});
+
+check('losing the graphics card while loading opens only the video', async ({ open, fail }) => {
+  const { page } = await open(paths.en, viewports.desktop);
+  await page.evaluate(() => {
+    const real = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+      const gl = real.call(this, type, ...rest);
+      if (type === 'webgl2' && this.classList.contains('stage__canvas') && !window.__lost) {
+        window.__lost = true;
+        setTimeout(() => gl.getExtension('WEBGL_lose_context').loseContext());
+      }
+      return gl;
+    };
+  });
+  await page.click('[data-present="start"]');
+  await page.waitForSelector('dialog.stage video');
+  await page.waitForTimeout(3000);
+  if (!(await page.evaluate(() => window.__lost))) fail('the context was never lost, the check is broken');
+  if (await page.locator('dialog.stage canvas, dialog.stage .ov').count()) fail('the scene opened over the video');
+});
+
+check('reduced motion without WebGL2 does not start the video', async ({ open, fail }) => {
+  const { page } = await open(paths.en, viewports.desktop, { reducedMotion: 'reduce' });
+  await page.evaluate(() => {
+    const real = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+      return type === 'webgl2' ? null : real.call(this, type, ...rest);
+    };
+  });
+  await page.click('[data-present="start"]');
+  await page.waitForSelector('dialog.stage video');
+  await page.waitForTimeout(700);
+  if (!(await video(page)).paused) fail('the video plays by itself');
+  await page.keyboard.press('Escape');
+  if (!(await closed(page))) fail('Escape does not close the video');
+  // Asking for the video is asking for motion.
+  await page.click('[data-present="video"]');
+  await page.waitForFunction(() => document.querySelector('dialog.stage video')?.currentTime > 0.2, null, { timeout: 5000 });
+});
+
+check('a slow computer gets less detail without freezing, then the offer of the video', async ({ open, fail }) => {
+  const { page } = await open(paths.en, viewports.desktop);
+  await page.evaluate(() => {
+    const real = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (draw) => setTimeout(() => real(draw), 35);
+    window.cancelAnimationFrame = (id) => clearTimeout(id);
+  });
+  await start(page);
+  await page.evaluate(() => {
+    window.__freezes = [];
+    new PerformanceObserver((list) => list.getEntries().forEach((e) => window.__freezes.push(Math.round(e.duration)))).observe({ type: 'longtask' });
+  });
+  await page.waitForSelector('dialog.stage .ov-slow:not([hidden])', { timeout: 20000 });
+  const worst = await page.evaluate(() => Math.max(0, ...window.__freezes));
+  if (worst > 700) fail(`the picture froze for ${worst} ms`);
+  const { t } = await now(page);
+  await page.click('dialog.stage [data-control="to-video"]');
+  await page.waitForFunction(() => document.querySelector('dialog.stage video')?.currentTime > 1);
+  const at = await video(page);
+  if (at.t < t - 0.5 || at.t > t + 2) fail(`the scene was at ${t}, the video plays at ${at.t}`);
 });
 
 const { base, close } = await serve();

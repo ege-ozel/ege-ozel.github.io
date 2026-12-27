@@ -96,10 +96,7 @@ export function createOverlay(root: HTMLElement, locale: Locale, handlers: Handl
   const title = el('p', { class: 'ov-title', 'data-for': 'closer' }, c.closer);
   const resume = el('button', { type: 'button', class: 'ov-pill', 'data-control': 'resume', hidden: '' });
   resume.innerHTML = `${icon('play')}<span>${c.resume}</span>`;
-  resume.addEventListener('click', () => {
-    dispatch({ type: 'resume' });
-    root.focus();
-  });
+  resume.addEventListener('click', () => dispatch({ type: 'resume' }));
   // Seen from this close only the tip is sharp.
   const blur = el('div', { class: 'ov-blur', 'aria-hidden': 'true' });
   const labelLayer = el('div', { class: 'ov-labels', 'aria-hidden': 'true' });
@@ -178,6 +175,12 @@ export function createOverlay(root: HTMLElement, locale: Locale, handlers: Handl
     input.setAttribute('aria-valuetext', text);
   };
 
+  /** Hides a part. Focus inside it goes to the dialog, or the keys would stop working. */
+  const hide = (node: HTMLElement) => {
+    if (node.contains(document.activeElement)) root.focus();
+    node.hidden = true;
+  };
+
   const labelNodes = new Map<string, HTMLElement>();
   const linkNodes = new Map<string, HTMLAnchorElement>();
 
@@ -189,7 +192,10 @@ export function createOverlay(root: HTMLElement, locale: Locale, handlers: Handl
         root.dataset.scene = scene.id;
         announce.textContent = spoken[scene.id];
         title.hidden = scene.id !== 'closer';
-        for (const p of panels) p.hidden = p.dataset.for !== scene.id;
+        for (const p of panels) {
+          if (p.dataset.for === scene.id) p.hidden = false;
+          else hide(p);
+        }
       }
       if (changed('mode', state.mode)) {
         root.dataset.mode = state.mode;
@@ -198,7 +204,8 @@ export function createOverlay(root: HTMLElement, locale: Locale, handlers: Handl
         toggle.innerHTML = icon(name);
         toggle.setAttribute('aria-label', label);
         toggle.title = label;
-        resume.hidden = state.mode !== 'exploring';
+        if (state.mode === 'exploring') resume.hidden = false;
+        else hide(resume);
       }
       const sharp = ramp(state.t, 3.8, 5.4);
       if (changed('blur', sharp)) {
@@ -270,7 +277,7 @@ export function createOverlay(root: HTMLElement, locale: Locale, handlers: Handl
         if (spot.chip) continue;
         node.style.cssText = `left:${spot.x.toFixed(1)}px;top:${spot.y.toFixed(1)}px;width:${spot.w.toFixed(1)}px;height:${spot.h.toFixed(1)}px`;
       }
-      for (const [id, node] of linkNodes) if (!hotspots.some((h) => h.id === id)) node.hidden = true;
+      for (const [id, node] of linkNodes) if (!node.hidden && !hotspots.some((h) => h.id === id)) hide(node);
     },
     showSlow() {
       slow.hidden = false;

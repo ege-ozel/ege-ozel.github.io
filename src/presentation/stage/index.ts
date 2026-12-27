@@ -8,7 +8,7 @@ import type { Tier } from '../quality';
 import { ramp, type SceneId, scenes } from '../timeline';
 import { type Stage, startView, type View } from '../view';
 import { type Book, createBook, type Spread } from './book';
-import { createKit } from './materials';
+import { createKit, type Kit } from './materials';
 import type { Project, SceneModule } from './module';
 import { firstTip, poseAt } from './poses';
 import { arrange, createBackdrop, type PosterName, posters } from './poster';
@@ -37,7 +37,8 @@ const TEX = '/media/presentation/tex';
 const tiers: Record<Tier, { dpr: number; shadow: number }> = {
   high: { dpr: 2, shadow: 2048 },
   medium: { dpr: 1.5, shadow: 1024 },
-  low: { dpr: 1, shadow: 0 },
+  // A small shadow, not none: switching shadows off recompiles every material and freezes the picture for seconds.
+  low: { dpr: 1, shadow: 512 },
 };
 
 /** Which page is open, and when it turns. */
@@ -53,12 +54,52 @@ function showBook(book: Book, t: number): void {
   else book.show('sketch', 'sketch', 1);
 }
 
+/**
+ * Loads and draws the scene. Rejects, with everything released, when a picture is missing or the
+ * graphics card is lost before it is ready; `onLost` is only for losing it afterwards.
+ */
 export async function createStage(
   canvas: HTMLCanvasElement,
   options: { locale: Locale; tier: Tier; onLost(): void },
 ): Promise<Stage> {
-  const { locale } = options;
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  const kit = createKit(renderer);
+  let ready = false;
+  let disposed = false;
+  let failLoading: (error: Error) => void = () => {};
+  const lostWhileLoading = new Promise<never>((_, reject) => {
+    failLoading = reject;
+  });
+  const lost = (event: Event) => {
+    event.preventDefault();
+    if (ready) options.onLost();
+    else failLoading(new Error('The graphics card was lost while loading.'));
+  };
+  canvas.addEventListener('webglcontextlost', lost);
+  const dispose = () => {
+    disposed = true;
+    canvas.removeEventListener('webglcontextlost', lost);
+    kit.dispose();
+    renderer.dispose();
+    renderer.forceContextLoss();
+  };
+  try {
+    const stage = await Promise.race([setUp(renderer, kit, options, () => disposed), lostWhileLoading]);
+    ready = true;
+    return { ...stage, dispose };
+  } catch (error) {
+    dispose();
+    throw error;
+  }
+}
+
+async function setUp(
+  renderer: WebGLRenderer,
+  kit: Kit,
+  options: { locale: Locale; tier: Tier },
+  stopped: () => boolean,
+): Promise<Omit<Stage, 'dispose'>> {
+  const { locale } = options;
   renderer.toneMapping = AgXToneMapping;
   renderer.toneMappingExposure = 1.5;
   renderer.shadowMap.type = PCFShadowMap;
@@ -67,14 +108,6 @@ export async function createStage(
   const camera = new PerspectiveCamera(30, 1, 0.05, 60);
   camera.up.set(0, 0, 1);
 
-  let disposed = false;
-  const lost = (event: Event) => {
-    event.preventDefault();
-    if (!disposed) options.onLost();
-  };
-  canvas.addEventListener('webglcontextlost', lost);
-
-  const kit = createKit(renderer);
   const page = (name: string) => kit.picture(`${TEX}/${name}.webp`);
   const screen = (name: string) => kit.picture(`/media/grocery-case/${name}-390.webp`);
   const [grocery, trackmesh, chronobeat, nameLeft, nameRight, sketch, list, plan, suggestions, ...cards] = await Promise.all([
@@ -138,11 +171,10 @@ export async function createStage(
     renderer.setSize(size.width, size.height, false);
     camera.aspect = size.width / size.height;
   };
+  renderer.shadowMap.enabled = true;
   const applyTier = () => {
     const { shadow } = tiers[tier];
-    renderer.shadowMap.enabled = shadow > 0;
-    key.castShadow = shadow > 0;
-    key.shadow.mapSize.set(shadow || 1, shadow || 1);
+    key.shadow.mapSize.set(shadow, shadow);
     key.shadow.map?.dispose();
     key.shadow.map = null;
     applySize();
@@ -214,6 +246,7 @@ export async function createStage(
   // Draw every scene once while the loading text shows. Shaders compile and pictures reach the
   // graphics card now, not in the middle of the story.
   for (const { hold } of scenes) {
+    if (stopped()) break;
     update({ ...startView, t: hold });
     await renderer.compileAsync(scene, camera);
     renderer.render(scene, camera);
@@ -267,12 +300,5 @@ export async function createStage(
     },
     hotspots: () => (view ? modules.flatMap(({ module }) => module.hotspots?.(view!, project) ?? []) : []),
     labels: () => (view ? modules.flatMap(({ module }) => module.labels?.(view!, project) ?? []) : []),
-    dispose() {
-      disposed = true;
-      canvas.removeEventListener('webglcontextlost', lost);
-      kit.dispose();
-      renderer.dispose();
-      renderer.forceContextLoss();
-    },
   };
 }

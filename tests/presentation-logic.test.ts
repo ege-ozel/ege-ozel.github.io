@@ -78,12 +78,24 @@ describe('player', () => {
 
   it('steps between scenes, stops at both ends and replays', () => {
     expect(reduce({ t: 20, mode: 'playing' }, { type: 'next' })).toEqual({ t: 24, mode: 'playing' });
-    expect(reduce({ t: 20, mode: 'paused' }, { type: 'previous' })).toEqual({ t: 5, mode: 'paused' });
-    expect(reduce({ t: 2, mode: 'paused' }, { type: 'previous' }).t).toBe(0);
+    expect(reduce({ t: 20, mode: 'playing' }, { type: 'previous' })).toEqual({ t: 5, mode: 'playing' });
+    expect(reduce({ t: 2, mode: 'playing' }, { type: 'previous' }).t).toBe(0);
     expect(reduce({ t: 58, mode: 'playing' }, { type: 'next' })).toEqual({ t: 60, mode: 'ended' });
     expect(reduce({ t: 60, mode: 'ended' }, { type: 'toggle' })).toEqual({ t: 0, mode: 'playing' });
-    expect(reduce({ t: 60, mode: 'ended' }, { type: 'previous' })).toEqual({ t: 49, mode: 'paused' });
     expect(reduce({ t: 5, mode: 'playing' }, { type: 'toggle' }).mode).toBe('paused');
+  });
+
+  it('lands where a scene is complete while the clock stands', () => {
+    expect(reduce({ t: 7, mode: 'paused' }, { type: 'next' })).toEqual({ t: 20, mode: 'paused' });
+    expect(reduce({ t: 20, mode: 'exploring' }, { type: 'previous' })).toEqual({ t: 10, mode: 'exploring' });
+    expect(reduce({ t: 51, mode: 'paused' }, { type: 'next' })).toEqual({ t: 58.5, mode: 'paused' });
+    expect(reduce({ t: 60, mode: 'ended' }, { type: 'previous' })).toEqual({ t: 51, mode: 'paused' });
+  });
+
+  it('takes over only while the thing to change is standing', () => {
+    expect(reduce({ t: 14.2, mode: 'playing' }, { type: 'explore', within: [17.3, 23] })).toEqual({ t: 17.3, mode: 'exploring' });
+    expect(reduce({ t: 23.6, mode: 'playing' }, { type: 'explore', within: [17.3, 23] }).t).toBe(23);
+    expect(reduce({ t: 20, mode: 'playing' }, { type: 'explore', within: [17.3, 23] }).t).toBe(20);
   });
 });
 
