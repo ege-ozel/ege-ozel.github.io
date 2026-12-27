@@ -26,7 +26,7 @@ const pages = {
     og: '/og-grocery.png',
     type: 'article',
   },
-  presentation: { path: (l) => `${prefix(l)}/presentation/`, og: '/og.png', type: 'website' },
+  presentation: { path: (l) => `${prefix(l)}/presentation/`, og: '/og-presentation.png', type: 'website' },
 };
 
 // Preload the Latin and Latin Extended (Turkish letters) Geist files so the text does not

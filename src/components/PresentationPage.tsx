@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { profile } from '../data/profile';
 import { projects } from '../data/projects';
+import media from '../data/presentationMedia.json';
 import { createT } from '../i18n';
 import { pagePath } from '../pages';
 import { copy } from '../presentation/copy';
@@ -34,13 +35,15 @@ export function PresentationPage({ locale }: { locale: Locale }) {
   const c = copy[locale];
   const newTab = ` (${t('link.newTab')})`;
 
+  const videoSize = `${(media[`${locale}-16x9`].bytes / 1_000_000).toLocaleString(locale, { maximumFractionDigits: 1, minimumFractionDigits: 1 })} MB`;
+
   const product = (id: string, picture: string, alt: string, body: ReactNode) => {
     const project = projects.find((p) => p.id === id);
     if (!project) throw new Error(`Unknown project ${id}`);
     const [link] = project.links;
     return (
       <section className="pres-product" aria-labelledby={`pres-${id}`}>
-        <Picture name={picture} alt={alt} />
+        <Picture name={`${picture}-${locale}`} alt={alt} />
         <div className="pres-product__text">
           <h3 id={`pres-${id}`} className="cs-h2">
             {project.title}
@@ -78,10 +81,11 @@ export function PresentationPage({ locale }: { locale: Locale }) {
             <li>
               <a className="btn" data-present="video" href={`${MEDIA}/presentation-${locale}-16x9.mp4`}>
                 {c.video}
+                <span className="btn__meta">{videoSize}</span>
               </a>
             </li>
           </ul>
-          <Picture name="cover" alt={c.coverAlt} eager />
+          <Picture name={`cover-${locale}`} alt={c.coverAlt} eager />
         </section>
 
         <section id="presentation-written" className="cs-section" aria-labelledby="pres-written">

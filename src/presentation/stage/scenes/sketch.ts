@@ -80,7 +80,7 @@ export function createSketch(kit: Kit, page: BufferGeometry, pictures: { sketch:
     group,
     update({ t }) {
       uniforms.uFade.value = 1 - ramp(t, 14.2, 15.2);
-      group.visible = t > 5.6 && uniforms.uFade.value > 0;
+      group.visible = t > 5.8 && uniforms.uFade.value > 0;
       uniforms.uSketchRows.value = sketchRows(t);
       uniforms.uScreenRows.value = screenRows(t);
     },

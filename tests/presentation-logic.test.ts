@@ -1,3 +1,4 @@
+import { chooseMode } from '../src/presentation/boot';
 import { describe, expect, it } from 'vitest';
 import { lightAt } from '../src/presentation/light';
 import { reduce } from '../src/presentation/player';
@@ -95,4 +96,12 @@ it('lowers quality after two slow seconds, then offers the video', () => {
   };
   expect(g.frame(200)).toBe('high'); // one hitch does not count
   expect([slow(), slow(), slow()]).toEqual(['medium', 'low', 'video']);
+});
+
+it('chooses how to show the presentation', () => {
+  const best = { webgl2: true, saveData: false, reducedMotion: false };
+  expect(chooseMode(best)).toBe('live');
+  expect(chooseMode({ ...best, reducedMotion: true })).toBe('stills');
+  expect(chooseMode({ ...best, webgl2: false, reducedMotion: true })).toBe('video');
+  expect(chooseMode({ ...best, saveData: true })).toBe('video');
 });

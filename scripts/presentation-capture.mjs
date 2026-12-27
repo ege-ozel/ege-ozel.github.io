@@ -2,12 +2,13 @@
 //   npm run presentation-capture -- compare [scene numbers, e.g. 1,2]   next to the approved frames
 //   npm run presentation-capture -- frames 14,15.5,17 [--upright]       any moments, as one sheet
 //   npm run presentation-capture -- video --from 0 --to 24 --fps 30 --out clip.mp4 [--upright]
+//   npm run presentation-capture -- pictures                  the written page's pictures
 //   npm run presentation-capture -- poster products|name [--size 2400x1350] [--out file.png]
 // Draws moments of the built presentation through ?capture=1. Sheets go to tmp/qa/.
 // FRAMES_DIR: the approved frames (default: ../job-hunt/portfolio/presentation-frames).
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import ffmpeg from 'ffmpeg-static';
@@ -71,6 +72,25 @@ if (mode === 'compare') {
   const rows = [];
   while (shots.length) rows.push(Array.from({ length: columns }, () => shots.shift()));
   await sheet(rows, values.out ?? join(qa, 'frames.png'));
+} else if (mode === 'pictures') {
+  // The written page's pictures in both languages, and the link preview.
+  const clean = '.ov-panel, .ov-progress { display: none !important }';
+  for (const locale of ['en', 'tr']) {
+    values.locale = locale;
+    const tab = await openScene();
+    await tab.addStyleTag({ content: clean });
+    for (const [name, t] of [['cover', 58.5], ['grocery', 20], ['trackmesh', 36.35], ['chronobeat', 45]]) {
+      await tab.evaluate((at) => window.__renderAt(at), t);
+      await sharp(await tab.screenshot()).webp({ quality: 82 }).toFile(join(root, `public/media/presentation/${name}-${locale}.webp`));
+    }
+    if (locale === 'en') {
+      await tab.setViewportSize({ width: 1200, height: 630 });
+      await tab.waitForTimeout(300);
+      await tab.evaluate(() => window.__renderAt(58.5));
+      await sharp(await tab.screenshot()).png({ palette: true, quality: 90 }).toFile(join(root, 'public/og-presentation.png'));
+    }
+    await tab.close();
+  }
 } else if (mode === 'poster') {
   // A page of its own size; the canvas is drawn at twice that for sharp edges.
   const [width, height] = values.size.split('x').map(Number);
@@ -123,7 +143,11 @@ if (mode === 'compare') {
   }
   if (values.site) {
     encode({ audio, output: values.site, width: values.upright ? 720 : 1280, rate: 30, bitrate: 690 });
-    console.log(values.site);
+    const sizes = join(root, 'src/data/presentationMedia.json');
+    const media = JSON.parse(await readFile(sizes, 'utf8'));
+    media[/presentation-(\w+-\w+)\.mp4$/.exec(values.site)[1]].bytes = statSync(values.site).size;
+    await writeFile(sizes, `${JSON.stringify(media, null, 2)}\n`);
+    console.log(values.site, statSync(values.site).size);
   }
 } else {
   console.error('Pass compare, frames, video or poster.');

@@ -13,6 +13,7 @@ export interface Handlers {
   /** The project link under the pointer or the focus; null when it leaves. */
   setHover(id: string | null): void;
   setSound(on: boolean): void;
+  toVideo(): void;
   close(): void;
 }
 
@@ -78,12 +79,14 @@ export function createOverlay(root: HTMLElement, locale: Locale, handlers: Handl
   sound.setAttribute('aria-pressed', 'false');
   // A pressed state needs a name that does not change with it.
   sound.setAttribute('aria-label', c.sound);
+  const next = button('next', c.next, () => dispatch({ type: 'next' }));
+  next.dataset.control = 'next';
   const controls = el(
     'div',
     { class: 'ov-controls' },
     button('previous', c.previous, () => dispatch({ type: 'previous' })),
     toggle,
-    button('next', c.next, () => dispatch({ type: 'next' })),
+    next,
     sound,
     button('close', c.close, handlers.close),
   );
@@ -145,6 +148,9 @@ export function createOverlay(root: HTMLElement, locale: Locale, handlers: Handl
   ];
 
   const slow = el('div', { class: 'ov-slow', role: 'status', hidden: '' }, el('span', {}, c.slow));
+  const toVideo = el('button', { type: 'button', class: 'ov-tab', 'data-control': 'to-video' }, c.video);
+  toVideo.addEventListener('click', handlers.toVideo);
+  slow.append(toVideo);
   const announce = el('p', { class: 'sr-only', 'aria-live': 'polite' });
   const layer = el('div', { class: 'ov' }, blur, title, labelLayer, linkLayer, ...panels, resume, slow, progress, controls, announce);
   root.tabIndex = -1;

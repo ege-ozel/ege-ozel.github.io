@@ -1,6 +1,7 @@
 // Usage: npm run build && node scripts/presentation-check.mjs [part of a check name]
 // Checks the built presentation page (/presentation/) in Chrome. Runs a few checks at a time.
 import sharp from 'sharp';
+import { gzipSync } from 'node:zlib';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createServer } from 'vite';
@@ -60,6 +61,12 @@ const now = (page) =>
     const d = document.querySelector('dialog.stage');
     return d ? { scene: d.dataset.scene, mode: d.dataset.mode, t: Number(d.dataset.t) } : null;
   });
+/** Whether the presentation goes away. Waits for it: with several scenes drawing at once a frame can take long. */
+const closed = (page) =>
+  page.waitForSelector('dialog.stage', { state: 'detached', timeout: 2000 }).then(
+    () => true,
+    () => false,
+  );
 const ready = (page) => page.waitForSelector('dialog.stage[data-scene]', { timeout: 20000 });
 async function start(page) {
   await page.click('[data-present="start"]');
@@ -134,8 +141,7 @@ check('keyboard', async ({ open, fail }) => {
   await page.waitForTimeout(100);
   if ((await now(page)).mode !== 'playing') fail('space does not continue');
   await page.keyboard.press('Escape');
-  await page.waitForTimeout(200);
-  if (await page.locator('dialog.stage').count()) fail('Escape does not close');
+  if (!(await closed(page))) fail('Escape does not close');
   if ((await page.evaluate(() => document.activeElement?.dataset?.present)) !== 'start') fail('focus did not return to start');
 });
 
@@ -414,6 +420,107 @@ check('sound is off until it is asked for', async ({ open, fail }) => {
   await page.waitForTimeout(300);
   if ((await state()) !== 'closed') fail('the sound stays open after closing');
   if (errors.length) fail(`console errors: ${errors.join(' | ')}`);
+});
+
+const video = (page) =>
+  page.evaluate(() => {
+    const v = document.querySelector('dialog.stage video');
+    return v ? { src: new URL(v.currentSrc || v.src).pathname, t: v.currentTime, paused: v.paused } : null;
+  });
+
+check('without WebGL2 the video plays', async ({ open, fail }) => {
+  const { page } = await open(paths.tr, viewports.phone);
+  await page.addInitScript(() => {
+    const real = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+      return type === 'webgl2' ? null : real.call(this, type, ...rest);
+    };
+  });
+  await page.reload();
+  await page.click('[data-present="start"]');
+  await page.waitForSelector('dialog.stage video');
+  await page.waitForFunction(() => document.querySelector('dialog.stage video').currentTime > 0.2);
+  const { src } = await video(page);
+  if (!src.endsWith('/presentation-tr-9x16.mp4')) fail(`an upright Turkish phone got ${src}`);
+  if ((await stageRequests(page)).length) fail('the scene was fetched although it cannot run');
+  await page.keyboard.press('Escape');
+  if (!(await closed(page))) fail('Escape does not close the video');
+});
+
+check('the video goes on where the scene stopped', async ({ open, fail }) => {
+  const { page } = await open(paths.en, viewports.desktop);
+  await start(page);
+  await goTo(page, 'trackmesh');
+  await drag(page, 'share', 0.32);
+  await page.waitForTimeout(100);
+  const { t } = await now(page);
+  await page.evaluate(() => document.querySelector('dialog.stage canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+  await page.waitForSelector('dialog.stage video');
+  await page.waitForFunction(() => document.querySelector('dialog.stage video').currentTime > 1);
+  const at = await video(page);
+  if (at.t < t - 0.5 || at.t > t + 1.5) fail(`the scene stopped at ${t}, the video plays at ${at.t}`);
+  if (await page.locator('dialog.stage canvas').count()) fail('the dead scene is still there');
+});
+
+check('a scene that cannot be fetched becomes the video', async ({ open, fail }) => {
+  const { page } = await open(paths.en, viewports.desktop);
+  await page.route(/\/live[^/]*\.js/, (route) => route.abort());
+  await page.click('[data-present="start"]');
+  await page.waitForSelector('dialog.stage video');
+  if (!(await video(page)).src.endsWith('/presentation-en-16x9.mp4')) fail(`got ${(await video(page)).src}`);
+});
+
+check('the video link opens the video here', async ({ open, fail }) => {
+  const { page } = await open(paths.en, viewports.desktop);
+  await page.click('[data-present="video"]');
+  await page.waitForSelector('dialog.stage video');
+  await page.click('dialog.stage [data-control="close"]');
+  if (!(await closed(page))) fail('the button does not close the video');
+  if ((await page.evaluate(() => document.activeElement?.dataset?.present)) !== 'video') fail('focus did not return to the video link');
+});
+
+check('reduced motion shows stills', async ({ open, fail }) => {
+  const { page } = await open(paths.en, viewports.desktop, { reducedMotion: 'reduce' });
+  await start(page);
+  const seen = [];
+  for (let i = 0; i < 7; i++) {
+    const before = await now(page);
+    await page.waitForTimeout(250);
+    if ((await now(page)).t !== before.t) fail(`time runs by itself at ${before.t}`);
+    seen.push(before.t);
+    await page.click('dialog.stage [data-control="next"]');
+    await page.waitForTimeout(80);
+  }
+  if (seen.join() !== '3,10,20,36.3,45,51,58.5' && seen.join() !== '3,10,20,36.4,45,51,58.5') fail(`the stills are at ${seen.join()}`);
+});
+
+check('data saver offers only the video, with its size', async ({ open, fail }) => {
+  const { page } = await open(paths.tr, viewports.phone);
+  await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true }, configurable: true }));
+  await page.reload();
+  await page.waitForTimeout(200);
+  if (await page.locator('[data-present="start"]').isVisible()) fail('start is visible');
+  const text = await page.textContent('[data-present="video"]');
+  if (!/\d,\d MB/.test(text)) fail(`the video button says "${text}"`);
+});
+
+check('what start downloads stays under 1.5 MB', async ({ open, fail }) => {
+  const { page } = await open(paths.en, viewports.desktop);
+  const sizes = new Map();
+  page.on('response', async (response) => {
+    const url = new URL(response.url());
+    if (!url.pathname.includes('.') || sizes.has(url.pathname)) return;
+    sizes.set(url.pathname, 0);
+    const body = await response.body().catch(() => Buffer.alloc(0));
+    // GitHub Pages compresses scripts and styles; pictures and sounds travel as they are.
+    sizes.set(url.pathname, /\.(js|css|wav)$/.test(url.pathname) ? gzipSync(body).length : body.length);
+  });
+  await start(page);
+  await page.click('dialog.stage [data-control="sound"]');
+  await page.waitForTimeout(1000);
+  const total = [...sizes.values()].reduce((a, b) => a + b, 0);
+  if (total > 1_500_000) fail(`${total} bytes`);
+  if (total < 500_000) fail(`only ${total} bytes seen, the measurement is broken`);
 });
 
 const { base, close } = await serve();

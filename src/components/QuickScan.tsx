@@ -1,5 +1,6 @@
 import { profile } from '../data/profile';
 import { createT, localePath } from '../i18n';
+import { pagePath } from '../pages';
 import { locales, type Locale } from '../types';
 import { CopyEmail } from './CopyEmail';
 import { useLightbox } from '../lightbox';
@@ -86,6 +87,11 @@ export function QuickScan({ locale }: { locale: Locale }) {
           >
             {t('link.cv')}
             <span className="btn__meta">PDF</span>
+          </a>
+        </li>
+        <li>
+          <a className="btn" href={pagePath('presentation', locale)}>
+            {t('link.presentation')}
           </a>
         </li>
         <li>

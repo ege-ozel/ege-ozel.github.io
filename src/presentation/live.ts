@@ -5,7 +5,7 @@ import { type Action, type PlayerState, reduce } from './player';
 import { createGovernor, type Tier } from './quality';
 import { createStage } from './stage';
 import type { PosterName } from './stage/poster';
-import { beatAt, sceneAt } from './timeline';
+import { beatAt, sceneAt, scenes } from './timeline';
 import { startView, type View } from './view';
 
 declare global {
@@ -21,14 +21,22 @@ declare global {
 export async function openLive(
   dialog: HTMLDialogElement,
   locale: Locale,
-  options: { onLost(t: number): void; capture?: boolean },
+  options: {
+    /** The scene cannot go on, or the visitor prefers the recording: show it from this second. */
+    toVideo(t: number): void;
+    /** Seven still pictures instead of motion, for people who asked for less of it. */
+    stills?: boolean;
+    capture?: boolean;
+  },
 ): Promise<{ dispose(): void }> {
   const canvas = document.createElement('canvas');
   canvas.className = 'stage__canvas';
-  let state: PlayerState = { t: 0, mode: 'playing' };
-  let view: View = { ...startView, pointer: [0, 0] };
-  const tier: Tier = 'high';
-  const stage = await createStage(canvas, { locale, tier, onLost: () => options.onLost(state.t) });
+  const stills = options.stills === true;
+  let state: PlayerState = stills ? { t: scenes[0]!.hold, mode: 'paused' } : { t: 0, mode: 'playing' };
+  let view: View = { ...startView, t: state.t };
+  // A phone gets warm at full quality long before it gets slow.
+  const tier: Tier = !options.capture && matchMedia('(pointer: coarse)').matches ? 'medium' : 'high';
+  const stage = await createStage(canvas, { locale, tier, onLost: () => options.toVideo(state.t) });
   const governor = createGovernor(tier);
   let drawn: Tier = tier;
   let slow = false;
@@ -45,7 +53,10 @@ export async function openLive(
 
   const refresh = () => overlay.update(state, view, stage.hotspots(), stage.labels());
   const dispatch = (action: Action) => {
-    state = reduce(state, action);
+    if (stills && (action.type === 'next' || action.type === 'previous')) {
+      const i = scenes.indexOf(sceneAt(state.t)) + (action.type === 'next' ? 1 : -1);
+      state = { t: scenes[Math.min(scenes.length - 1, Math.max(0, i))]!.hold, mode: 'paused' };
+    } else state = reduce(state, action);
     // Playing on returns what the visitor changed to the timeline.
     if (state.mode === 'playing') view = { ...view, bpm: startView.bpm, beatTime: null, front: 0 };
     view = { ...view, t: state.t };
@@ -71,6 +82,7 @@ export async function openLive(
       hovering = id;
       wake();
     },
+    toVideo: () => options.toVideo(state.t),
     close: () => dialog.close(),
   });
   dialog.prepend(canvas);
@@ -152,7 +164,7 @@ export async function openLive(
   refresh();
 
   const onPointerMove = (event: PointerEvent) => {
-    if (event.pointerType === 'touch') return;
+    if (event.pointerType === 'touch' || stills) return;
     pointer[0] = (event.clientX / innerWidth) * 2 - 1;
     pointer[1] = 1 - (event.clientY / innerHeight) * 2;
     wake();
@@ -165,7 +177,7 @@ export async function openLive(
   const pressBook = () => {
     if (sceneAt(state.t).id !== 'click') return;
     dispatch({ type: 'next' });
-    dispatch({ type: 'resume' });
+    if (!stills) dispatch({ type: 'resume' });
   };
   const onPointerUp = (event: PointerEvent) => {
     if (!touch || touch.id !== event.pointerId) {

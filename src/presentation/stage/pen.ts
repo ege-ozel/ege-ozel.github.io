@@ -9,7 +9,7 @@ import { firstTip, onPage } from './poses';
  */
 export const ROWS_DRAWN = 12;
 const BAND = PHONE_PX.h / ROWS_DRAWN;
-const SKETCH = { from: 5.6, to: 7.2 };
+const SKETCH = { from: 5.8, to: 7.2 };
 const SCREEN = { from: 7.7, to: 11.82 };
 
 const share = (t: number, span: { from: number; to: number }) => Math.min(1, Math.max(0, (t - span.from) / (span.to - span.from)));

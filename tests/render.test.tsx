@@ -131,6 +131,13 @@ describe('prerendered page', () => {
     expect(html).not.toContain('woodcraft.mp4');
   });
 
+  it('leads to the presentation in the same language, after the CV', () => {
+    for (const [page, href, text] of [[en, '/presentation/', 'Watch the presentation'], [tr, '/tr/presentation/', 'Sunumu izle']] as const) {
+      expect(page.html).toMatch(new RegExp(`<a[^>]+href="${href}"[^>]*>${text}`));
+      expect(page.html.indexOf(`href="${href}"`)).toBeGreaterThan(page.html.indexOf('/cv/ege-ozel-cv'));
+    }
+  });
+
   it('has a skip link to the projects', () => {
     expect(en.html.indexOf('class="skip" href="#work"')).toBeLessThan(en.html.indexOf('<header id="top" class="quick"'));
     expect(en.html.indexOf('<header id="top" class="quick"')).toBeGreaterThan(-1);
