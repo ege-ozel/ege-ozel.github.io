@@ -6,11 +6,18 @@ import { createStage } from './stage';
 import { sceneAt } from './timeline';
 import { startView, type View } from './view';
 
+declare global {
+  interface Window {
+    /** Capture only (?capture=1): draws one moment. */
+    __renderAt?: (t: number) => Promise<void>;
+  }
+}
+
 /** Runs the scene inside an open dialog: time, input and drawing. */
 export async function openLive(
   dialog: HTMLDialogElement,
   locale: Locale,
-  options: { onLost(t: number): void },
+  options: { onLost(t: number): void; capture?: boolean },
 ): Promise<{ dispose(): void }> {
   const canvas = document.createElement('canvas');
   canvas.className = 'stage__canvas';
@@ -64,6 +71,19 @@ export async function openLive(
   const resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(dialog);
   resize();
+
+  if (options.capture) {
+    // The capture script asks for one moment at a time; nothing moves by itself.
+    dialog.classList.add('stage--capture');
+    window.__renderAt = async (t) => {
+      state = { t, mode: 'playing' };
+      view = { ...startView, t };
+      stage.render(view);
+      refresh();
+      await new Promise(requestAnimationFrame);
+    };
+    return { dispose: () => stage.dispose() };
+  }
 
   let frame = 0;
   let last = performance.now();

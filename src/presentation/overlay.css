@@ -17,6 +17,10 @@
   display: none;
 }
 
+.stage--capture :is(.ov-controls, .ov-pill) {
+  display: none;
+}
+
 .stage__canvas {
   position: absolute;
   inset: 0;
@@ -28,6 +32,7 @@
 .ov {
   position: absolute;
   inset: 0;
+  background: radial-gradient(120% 110% at 50% 45%, transparent 55%, rgb(0 0 0 / 0.42));
   pointer-events: none;
   color: var(--ink);
 }

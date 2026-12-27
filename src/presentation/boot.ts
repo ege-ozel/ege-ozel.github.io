@@ -41,13 +41,13 @@ function openDialog(): Opening {
   return own;
 }
 
-async function start(): Promise<void> {
+async function start(capture = false): Promise<void> {
   if (opening) return;
   const own = openDialog();
   try {
     const { openLive } = await import('./live');
     if (own.closed) return;
-    const session = await openLive(own.dialog, locale(), { onLost: () => own.dialog.close() });
+    const session = await openLive(own.dialog, locale(), { capture, onLost: () => own.dialog.close() });
     if (own.closed) session.dispose();
     else own.session = session;
   } catch (error) {
@@ -67,6 +67,8 @@ export function boot(): void {
     if (button) button.hidden = false;
   };
   show();
+  // For scripts/presentation-capture.mjs.
+  if (new URLSearchParams(location.search).has('capture')) void start(true);
   // The switch sets <html lang>, then puts back the prerendered `hidden`.
   new MutationObserver(show).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
 }

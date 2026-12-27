@@ -172,6 +172,35 @@ check('phone swipe', async ({ open, fail }) => {
   for (const issue of await typeIssues(page)) fail(`type: ${issue}`);
 });
 
+const moment = async (page, t) => {
+  await page.evaluate((at) => window.__renderAt(at), t);
+  return page.screenshot();
+};
+check('the same moment is always the same picture', async ({ open, fail }) => {
+  const { page, errors } = await open(`${paths.tr}?capture=1`, { width: 960, height: 540 });
+  await page.waitForFunction(() => window.__renderAt);
+  for (const [t, other] of [[20, 45], [36.35, 3], [58.5, 24.8]]) {
+    const first = await moment(page, t);
+    await moment(page, other);
+    if (!first.equals(await moment(page, t))) fail(`second ${t} looks different the second time`);
+  }
+  if (errors.length) fail(`console errors: ${errors.join(' | ')}`);
+});
+
+check('turning the phone', async ({ open, fail }) => {
+  const { page } = await open(paths.tr, { width: 390, height: 844 }, { hasTouch: true, isMobile: true });
+  await start(page);
+  for (let i = 0; i < 2; i++) await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Space');
+  const before = await now(page);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.waitForTimeout(400);
+  const after = await now(page);
+  if (after.t !== before.t || after.scene !== before.scene) fail(`${JSON.stringify(before)} became ${JSON.stringify(after)}`);
+  const box = await page.locator('dialog.stage canvas').boundingBox();
+  if (box.width !== 844 || box.height !== 390) fail(`the scene is ${box.width} × ${box.height}`);
+});
+
 const { base, close } = await serve();
 await mkdir(shots, { recursive: true });
 const browser = await launch();
