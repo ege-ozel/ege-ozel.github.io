@@ -17,6 +17,8 @@ const { projects } = await vite.ssrLoadModule('/src/data/projects.ts');
 const { profile } = await vite.ssrLoadModule('/src/data/profile.ts');
 await vite.close();
 
+const onlyChronobeat = process.argv.includes('--chronobeat');
+const poly = await (await import('./chronobeat-media.mjs')).capturePoly();
 const projectsDir = process.env.PROJECTS_DIR ?? resolve(root, '..');
 const out = join(root, 'public/media/presentation/tex');
 await mkdir(out, { recursive: true });
@@ -44,6 +46,7 @@ const iconFiles = {
 };
 const icons = {};
 for (const [id, file] of Object.entries(iconFiles)) {
+  if (onlyChronobeat && id !== 'metronome') continue;
   const path = join(projectsDir, file);
   if (!existsSync(path)) throw new Error(`Missing logo ${path}. Set PROJECTS_DIR to the folder that holds the project repositories.`);
   icons[id] = await b64(path, 'image/png');
@@ -94,7 +97,7 @@ async function card({ id }) {
   const tall = id === 'grocery';
   const [w, h] = tall ? [620, 1240] : [1000, 722];
   const picture = tall ? 'grocery-case/plan-390' : id === 'trackmesh-film' ? 'hero-1600' : project.poster && `${project.poster.base.replace('/media/', '')}-1600`;
-  const src = picture && existsSync(join(root, 'public/media', `${picture}.webp`)) ? await media(picture) : null;
+  const src = id === 'metronome' ? `data:image/png;base64,${poly.en.stage.toString('base64')}` : picture && existsSync(join(root, 'public/media', `${picture}.webp`)) ? await media(picture) : null;
   // A project without a picture gets its name on its own colour, never a made-up screen.
   const inner = src
     ? `<div style="flex:1;border-radius:14px;background:url(${src}) top center/cover"></div>`
@@ -104,7 +107,16 @@ async function card({ id }) {
 }
 
 const full = { w: PAGE_PX.w, h: PAGE_PX.h, width: 1024, quality: 84 };
-const jobs = [
+const chronobeat = (l) => ({
+  ...full, id: `chronobeat-${l}`, width: PAGE_PX.w, quality: 92,
+  html: `<div class="page" style="padding:110px 110px 150px">
+    <div style="display:flex;align-items:center;gap:36px">${logo('metronome', 154)}<h1 style="font-size:138px">Chronobeat</h1></div>
+    <img style="width:100%;margin:64px 0;border-radius:28px" src="data:image/png;base64,${poly[l].stage.toString('base64')}">
+    <p style="font-size:62px;letter-spacing:-.015em">${copy[l].chronobeatText}</p>
+    <p style="font-size:44px;color:#6b665c;margin-top:auto">${sentences(copy[l].chronobeatNote)}</p>
+  </div>`,
+});
+const jobs = onlyChronobeat ? [chronobeat('en'), chronobeat('tr'), await card({ id: 'metronome' })] : [
   { ...full, id: 'sketch', html: sketch(), width: PAGE_PX.w, quality: 70 },
   { ...full, id: 'name-left', html: `<div class="page" style="justify-content:center;padding:120px 100px"><h1 style="font-size:372px">${profile.name.replace(' ', '<br>')}</h1></div>` },
   ...['en', 'tr'].flatMap((l) => [
@@ -114,12 +126,15 @@ const jobs = [
       id: `trackmesh-${l}`,
       html: `<div class="page" style="justify-content:flex-end;padding:110px 90px"><div style="display:flex;align-items:center;gap:36px">${logo('trackmesh', 210)}<div><h1 style="font-size:140px">TrackMesh</h1><p style="font-size:46px;color:#6b665c;margin-top:16px">${copy[l].trackmeshNote}</p></div></div></div>`,
     },
-    { ...full, id: `chronobeat-${l}`, html: page('metronome', 'Chronobeat', copy[l].chronobeatText, copy[l].chronobeatNote, '#2ea99c') },
+    chronobeat(l),
     { ...full, id: `name-${l}`, html: nameRight(l) },
   ]),
   ...(await Promise.all(CARDS.map(card))),
 ];
 
+for (const locale of ['en', 'tr']) {
+  await sharp(poly[locale].full).webp({ quality: 92 }).toFile(join(out, '..', `chronobeat-${locale}.webp`));
+}
 const browser = await launch();
 let total = 0;
 await Promise.all(

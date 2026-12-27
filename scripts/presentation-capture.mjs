@@ -74,12 +74,15 @@ if (mode === 'compare') {
   await sheet(rows, values.out ?? join(qa, 'frames.png'));
 } else if (mode === 'pictures') {
   // The written page's pictures in both languages, and the link preview.
+  const { capturePoly } = await import('./chronobeat-media.mjs');
+  const poly = await capturePoly();
   const clean = '.ov-panel, .ov-progress { display: none !important }';
   for (const locale of ['en', 'tr']) {
     values.locale = locale;
+    await sharp(poly[locale].full).webp({ quality: 92 }).toFile(join(root, `public/media/presentation/chronobeat-${locale}.webp`));
     const tab = await openScene();
     await tab.addStyleTag({ content: clean });
-    for (const [name, t] of [['cover', 58.5], ['grocery', 20], ['trackmesh', 36.35], ['chronobeat', 45]]) {
+    for (const [name, t] of [['cover', 58.5], ['grocery', 20], ['trackmesh', 36.35]]) {
       await tab.evaluate((at) => window.__renderAt(at), t);
       await sharp(await tab.screenshot()).webp({ quality: 82 }).toFile(join(root, `public/media/presentation/${name}-${locale}.webp`));
     }

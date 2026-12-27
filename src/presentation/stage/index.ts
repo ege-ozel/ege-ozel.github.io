@@ -115,6 +115,9 @@ async function setUp(
     page('sketch'), screen('list'), screen('plan'), screen('suggestions'),
     ...CARDS.map(({ id }) => page(`card-${id}`)),
   ]);
+  // Canvas labels need the app's font ready before the first frame.
+  const inter = new FontFace('Inter', 'url(/media/presentation/inter/inter-latin.woff2)', { weight: '400 700' });
+  await inter.load().then(face => document.fonts.add(face)).catch(() => undefined);
   const book = createBook(kit, {
     sketch: { left: null, right: null },
     grocery: { left: grocery, right: null },
