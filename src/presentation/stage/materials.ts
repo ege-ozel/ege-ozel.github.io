@@ -64,6 +64,8 @@ export interface Kit {
   picture(path: string): Promise<Texture>;
   paper(ink?: Texture | null, tint?: Color): PaperMaterial;
   plain(color: string | Color, options?: { rough?: number; metal?: number; glow?: string; power?: number; coat?: number }): MeshPhysicalMaterial;
+  /** How deep the paper's grain looks: strong up close, faint from afar. */
+  setTooth(depth: number): void;
   paperGrain: Texture;
   woodGrain: Texture;
   dispose(): void;
@@ -105,7 +107,11 @@ export function createKit(renderer: WebGLRenderer): Kit {
   const woodGrain = own(finish(new DataTexture(wood, W, H, RGBAFormat), anisotropy));
   woodGrain.colorSpace = SRGBColorSpace;
 
+  const papers: MeshStandardMaterial[] = [];
   return {
+    setTooth(depth) {
+      for (const paper of papers) paper.bumpScale = depth;
+    },
     paperGrain,
     woodGrain,
     async picture(path) {
@@ -116,6 +122,7 @@ export function createKit(renderer: WebGLRenderer): Kit {
     },
     paper(ink = null, tint = PAPER) {
       const material = own(new MeshStandardMaterial({ color: tint, roughness: 0.9, bumpMap: paperGrain, bumpScale: 1.6 })) as PaperMaterial;
+      papers.push(material);
       material.userData = { ink: { value: ink }, print: { value: ink ? 1 : 0 } };
       material.onBeforeCompile = (shader) => {
         shader.uniforms.uInk = material.userData.ink;

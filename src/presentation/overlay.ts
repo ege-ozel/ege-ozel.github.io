@@ -3,7 +3,7 @@ import { copy } from './copy';
 import './overlay.css';
 import type { Action, PlayerState } from './player';
 import { CHANGED, CHUNKS, shareAt, shareState, timeForShare } from './share';
-import { DRAW_FROM, DRAW_TO, type SceneId, sceneAt, scenes } from './timeline';
+import { DRAW_FROM, DRAW_TO, ramp, type SceneId, sceneAt, scenes } from './timeline';
 import type { Hotspot, Label, View } from './view';
 
 export interface Handlers {
@@ -80,6 +80,8 @@ export function createOverlay(root: HTMLElement, locale: Locale, handlers: Handl
     dispatch({ type: 'resume' });
     root.focus();
   });
+  // Seen from this close only the tip is sharp.
+  const blur = el('div', { class: 'ov-blur', 'aria-hidden': 'true' });
   const labelLayer = el('div', { class: 'ov-labels', 'aria-hidden': 'true' });
   const linkLayer = el('nav', { class: 'ov-links', 'aria-label': c.projects });
 
@@ -126,7 +128,7 @@ export function createOverlay(root: HTMLElement, locale: Locale, handlers: Handl
 
   const slow = el('div', { class: 'ov-slow', role: 'status', hidden: '' }, el('span', {}, c.slow));
   const announce = el('p', { class: 'sr-only', 'aria-live': 'polite' });
-  const layer = el('div', { class: 'ov' }, title, labelLayer, linkLayer, ...panels, resume, slow, progress, controls, announce);
+  const layer = el('div', { class: 'ov' }, blur, title, labelLayer, linkLayer, ...panels, resume, slow, progress, controls, announce);
   root.tabIndex = -1;
   root.append(layer);
   root.focus();
@@ -173,6 +175,11 @@ export function createOverlay(root: HTMLElement, locale: Locale, handlers: Handl
         toggle.setAttribute('aria-label', label);
         toggle.title = label;
         resume.hidden = state.mode !== 'exploring';
+      }
+      const sharp = ramp(state.t, 3.8, 5.4);
+      if (changed('blur', sharp)) {
+        blur.style.opacity = String(1 - sharp);
+        blur.hidden = sharp === 1;
       }
       scenes.forEach((s, i) => {
         const done = Math.min(1, Math.max(0, (state.t - s.start) / (s.end - s.start)));

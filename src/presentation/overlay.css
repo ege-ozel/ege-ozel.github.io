@@ -48,6 +48,14 @@
   outline-offset: 3px;
 }
 
+/* The tip lies at 60% / 78% of the frame; the blur grows away from it. */
+.ov-blur {
+  position: absolute;
+  inset: 0;
+  backdrop-filter: blur(5px);
+  mask-image: radial-gradient(75% 95% at 58% 82%, transparent 32%, #000 100%);
+}
+
 .ov-title {
   position: absolute;
   top: clamp(64px, 9vh, 104px);

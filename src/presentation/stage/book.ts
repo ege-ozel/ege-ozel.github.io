@@ -8,6 +8,8 @@ export type Prints = Record<Spread, { left: Texture | null; right: Texture | nul
 
 export interface Book {
   group: Group;
+  /** The right-hand page's shape, for things printed on it by a scene. */
+  page: BufferGeometry;
   /** Shows one spread turning into another, 0 to 1. The sketch and Grocery share a spread, so there the text fades in instead. */
   show(from: Spread, to: Spread, progress: number): void;
 }
@@ -74,7 +76,8 @@ export function createBook(kit: Kit, prints: Prints): Book {
 
   const right = kit.paper();
   const left = kit.paper();
-  add(sheet(pageGrid(), 'right'), right);
+  const page = sheet(pageGrid(), 'right');
+  add(page, right);
   const mirrored = pageGrid();
   for (let i = 0; i < mirrored.length; i += 3) mirrored[i]! *= -1;
   left.side = BackSide; // mirrored, so its triangles run the other way
@@ -112,6 +115,7 @@ export function createBook(kit: Kit, prints: Prints): Book {
   let shape = -1;
   return {
     group,
+    page,
     show(from, to, progress) {
       const a = prints[from];
       const b = prints[to];

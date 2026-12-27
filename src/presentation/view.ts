@@ -8,11 +8,13 @@ export interface View {
   beatTime: number | null;
   /** The Grocery screen in front: 0 list, 1 meal plan, 2 suggestions. */
   front: 0 | 1 | 2;
+  /** How far each Grocery screen is in front, 0 to 1; eased while they change places. */
+  fronts: [number, number, number];
   /** -1 to 1 across and up the window, eased. */
   pointer: [number, number];
 }
 
-export const startView: View = { t: 0, bpm: 120, beatTime: null, front: 0, pointer: [0, 0] };
+export const startView: View = { t: 0, bpm: 120, beatTime: null, front: 0, fronts: [1, 0, 0], pointer: [0, 0] };
 
 /** A link that lies over something in the scene, in CSS pixels. */
 export interface Hotspot {

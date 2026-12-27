@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { COLS, PAGE_W, pageGrid, pageHeight, ROWS, turnPage } from '../src/presentation/stage/leaf';
 import { poseAt } from '../src/presentation/stage/poses';
+import { penAt, ROWS_DRAWN, screenRows, sketchRows } from '../src/presentation/stage/pen';
 import { scenes } from '../src/presentation/timeline';
 
 const point = (pos: Float32Array, col: number, row: number) => {
@@ -57,6 +58,23 @@ describe('camera', () => {
         const b = poseAt(t + 1 / 30, aspect).position;
         expect(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), `at ${t.toFixed(2)}`).toBeLessThan(0.35);
       }
+    }
+  });
+});
+
+describe('the pencil', () => {
+  it('has finished the drawing before the real screen starts, and the screen by second 14', () => {
+    expect(sketchRows(7.2)).toBe(ROWS_DRAWN);
+    expect(screenRows(7.6)).toBe(0);
+    expect(screenRows(14)).toBe(ROWS_DRAWN);
+  });
+
+  it('never jumps', () => {
+    let last = penAt(0).tip;
+    for (let t = 1 / 60; t < 13.2; t += 1 / 60) {
+      const { tip } = penAt(t);
+      expect(Math.hypot(tip[0] - last[0], tip[1] - last[1], tip[2] - last[2])).toBeLessThan(0.16);
+      last = tip;
     }
   });
 });

@@ -98,9 +98,12 @@ export async function openLive(
     else if (!beating && pending-- <= 0) return;
 
     const ease = 1 - Math.exp(-ms / 180);
+    // The three weights always add up to one, so the screens trade places together.
+    const shift = 1 - Math.exp(-ms / 110);
     view = {
       ...view,
       t: state.t,
+      fronts: view.fronts.map((w, i) => w + ((i === view.front ? 1 : 0) - w) * shift) as View['fronts'],
       beatTime: beating ? view.beatTime! + Math.min(ms, 100) / 1000 : view.beatTime,
       pointer: [view.pointer[0] + (pointer[0] - view.pointer[0]) * ease, view.pointer[1] + (pointer[1] - view.pointer[1]) * ease],
     };

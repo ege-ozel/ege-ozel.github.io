@@ -32,3 +32,23 @@ export function gifArgs({ input, output, width, fps }) {
     '-y', output,
   ];
 }
+
+/**
+ * Numbered frames as a video. With `bitrate` (kbit/s) the size is predictable, for the site; without
+ * it the quality is constant, for sharing.
+ */
+export function frameArgs({ pattern, fps, audio, output, width, rate = fps, bitrate }) {
+  return [
+    '-framerate', String(fps),
+    '-i', pattern,
+    ...(audio ? ['-i', audio] : []),
+    '-vf', `scale=${width}:-2,fps=${rate}`,
+    '-c:v', 'libx264',
+    '-preset', 'slow',
+    ...(bitrate ? ['-b:v', `${bitrate}k`, '-maxrate', `${bitrate * 2}k`, '-bufsize', `${bitrate * 4}k`] : ['-crf', '18']),
+    '-pix_fmt', 'yuv420p',
+    ...(audio ? ['-c:a', 'aac', '-b:a', bitrate ? '64k' : '160k', '-shortest'] : []),
+    '-movflags', '+faststart',
+    '-y', output,
+  ];
+}

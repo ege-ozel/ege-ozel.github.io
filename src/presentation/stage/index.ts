@@ -1,16 +1,19 @@
 import {
-  AgXToneMapping, Color, HemisphereLight, Mesh, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PointLight, Scene, ShaderChunk, SpotLight,
+  AgXToneMapping, Color, DirectionalLight, HemisphereLight, Mesh, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PointLight, Scene, ShaderChunk, SpotLight,
   Vector3, WebGLRenderer,
 } from 'three';
 import type { Locale } from '../../types';
 import { lightAt } from '../light';
 import type { Tier } from '../quality';
-import { ramp, scenes } from '../timeline';
-import type { Stage, View } from '../view';
+import { ramp, type SceneId, scenes } from '../timeline';
+import { type Stage, startView, type View } from '../view';
 import { type Book, createBook, type Spread } from './book';
 import { createKit } from './materials';
 import type { Project, SceneModule } from './module';
-import { poseAt } from './poses';
+import { firstTip, poseAt } from './poses';
+import { createCloser } from './scenes/closer';
+import { createGrocery } from './scenes/grocery';
+import { createSketch } from './scenes/sketch';
 
 // AgX alone is flat; the approved frames use its higher-contrast look. Same curve, a little steeper
 // and with a little more colour.
@@ -66,8 +69,10 @@ export async function createStage(
 
   const kit = createKit(renderer);
   const page = (name: string) => kit.picture(`${TEX}/${name}.webp`);
-  const [grocery, trackmesh, chronobeat, nameLeft, nameRight] = await Promise.all([
+  const screen = (name: string) => kit.picture(`/media/grocery-case/${name}-390.webp`);
+  const [grocery, trackmesh, chronobeat, nameLeft, nameRight, sketch, list, plan, suggestions] = await Promise.all([
     page(`grocery-${locale}`), page(`trackmesh-${locale}`), page(`chronobeat-${locale}`), page('name-left'), page(`name-${locale}`),
+    page('sketch'), screen('list'), screen('plan'), screen('suggestions'),
   ]);
   const book = createBook(kit, {
     sketch: { left: null, right: null },
@@ -96,10 +101,23 @@ export async function createStage(
   key.shadow.camera.far = 14;
   const fill = new HemisphereLight('#fff', '#3a322a', 1);
   fill.position.set(-0.4, -0.8, 1);
+  // From the viewer's side, so things that stand up are not lit from behind only.
+  const front = new DirectionalLight('#fff', 1);
+  front.position.set(-2.2, -4.6, 3);
   const [back, side, leftNear, leftFar] = Array.from({ length: 4 }, () => new PointLight('#fff', 1, 0, 2));
-  scene.add(key, key.target, fill, back!, side!, leftNear!, leftFar!);
+  scene.add(key, key.target, fill, front, back!, side!, leftNear!, leftFar!);
 
-  const modules: { scene: (typeof scenes)[number]; module: SceneModule }[] = [];
+  const parts: Partial<Record<SceneId, SceneModule>> = {
+    closer: createCloser(kit),
+    sketch: createSketch(kit, book.page, { sketch, list }),
+    grocery: createGrocery(kit, [list, plan, suggestions]),
+  };
+  const modules = scenes.flatMap((own) => {
+    const module = parts[own.id];
+    if (!module) return [];
+    scene.add(module.group);
+    return [{ scene: own, module }];
+  });
 
   let tier = options.tier;
   let size = { width: 1, height: 1, dpr: 1 };
@@ -119,21 +137,30 @@ export async function createStage(
   };
   applyTier();
 
+  const point = new Vector3();
   const setLights = (t: number) => {
     const light = lightAt(t);
     // On the last frame the lights move to the corners, around the wall of projects.
     const wide = ramp(t, 53, 55.5);
     const near = 1 - ramp(t, 3.6, 6.5);
     key.color.set(light.key);
-    key.intensity = light.keyPower * (62 - 30 * near + 90 * wide);
+    // A few centimetres from the paper the light is small, low and close to the pencil.
+    const [tx, ty, tz] = firstTip(t);
+    key.intensity = light.keyPower * (66 + 90 * wide) * (1 - 0.88 * near);
     key.position.set(-3.6 + 3 * wide, 2.6 - wide, 4.4 + 2.1 * wide);
+    key.position.lerp(point.set(tx - 1.9, ty + 1.5, tz + 0.95), near);
+    key.target.position.set(tx * near, ty * near, tz * near);
+    key.shadow.camera.near = 2 - 1.5 * near;
+    kit.setTooth(0.4 + 1.8 * near);
     fill.color.set(light.key);
-    fill.intensity = light.keyPower * (0.62 - 0.25 * near);
-    for (const [lamp, color, power] of [[back!, light.right, 22], [side!, light.right, 13], [leftNear!, light.left, 11], [leftFar!, light.left, 11]] as const) {
+    fill.intensity = light.keyPower * (0.42 - 0.05 * near);
+    front.color.set(light.key);
+    front.intensity = light.keyPower * 0.62 * (1 - 0.8 * near);
+    for (const [lamp, color, power] of [[back!, light.right, 12], [side!, light.right, 9], [leftNear!, light.left, 9], [leftFar!, light.left, 8]] as const) {
       // On paper the interface gold turns orange; lamps lean towards yellow to look the same.
       lamp.color.set(color);
-      lamp.color.g += 0.2 * Math.max(0, lamp.color.r - lamp.color.b);
-      lamp.intensity = power * (color === light.right ? light.rightPower : light.leftPower);
+      lamp.color.g += 0.11 * Math.max(0, lamp.color.r - lamp.color.b);
+      lamp.intensity = power * (1 - 0.85 * near) * (1 + 0.7 * wide) * (color === light.right ? light.rightPower : light.leftPower);
     }
     back!.position.set(0.1 + 1.1 * wide, 3.4 - 7.4 * wide, 3 - 1.5 * wide);
     side!.position.set(3.4 + 1.3 * wide, 1.2 - 0.2 * wide, 1.6 - 0.1 * wide);
@@ -142,7 +169,6 @@ export async function createStage(
   };
 
   let view: View | null = null;
-  const point = new Vector3();
   const project: Project = (x, y, z) => {
     point.set(x, y, z).project(camera);
     return { x: ((point.x + 1) / 2) * size.width, y: ((1 - point.y) / 2) * size.height };
@@ -173,7 +199,15 @@ export async function createStage(
     for (const { scene: own, module } of modules) module.update(next, { local: next.t - own.start, upright: camera.aspect < 1 });
   };
 
-  await renderer.compileAsync(scene, camera);
+  // Draw every scene once while the loading text shows. Shaders compile and pictures reach the
+  // graphics card now, not in the middle of the story.
+  for (const { hold } of scenes) {
+    update({ ...startView, t: hold });
+    await renderer.compileAsync(scene, camera);
+    renderer.render(scene, camera);
+    await new Promise((done) => setTimeout(done));
+  }
+  view = null;
 
   return {
     render(next) {

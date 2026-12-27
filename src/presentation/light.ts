@@ -2,7 +2,7 @@
 export const GOLD = '#f3a220';
 export const TEAL = '#69d8cc';
 export const WHITE = '#ffffff';
-const WARM = '#ffe2b8';
+const WARM = '#ffebcd';
 const COOL = '#e4fbf6';
 
 export interface Light {

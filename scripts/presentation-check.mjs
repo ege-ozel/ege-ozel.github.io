@@ -1,5 +1,6 @@
 // Usage: npm run build && node scripts/presentation-check.mjs [part of a check name]
 // Checks the built presentation page (/presentation/) in Chrome. Runs a few checks at a time.
+import sharp from 'sharp';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { launch, openPage, root, runAll, serve, typeIssues } from './check-kit.mjs';
@@ -182,9 +183,41 @@ check('the same moment is always the same picture', async ({ open, fail }) => {
   for (const [t, other] of [[20, 45], [36.35, 3], [58.5, 24.8]]) {
     const first = await moment(page, t);
     await moment(page, other);
-    if (!first.equals(await moment(page, t))) fail(`second ${t} looks different the second time`);
+    const [a, b] = await Promise.all([first, await moment(page, t)].map((shot) => sharp(shot).removeAlpha().raw().toBuffer()));
+    // Graphics cards may round a few pixels differently; anything visible fails.
+    let different = 0;
+    let most = 0;
+    a.forEach((v, i) => {
+      if (v === b[i]) return;
+      different += 1;
+      most = Math.max(most, Math.abs(v - b[i]));
+    });
+    if (different > 100 || most > 2) fail(`second ${t} looks different the second time (${different} values, up to ${most})`);
   }
   if (errors.length) fail(`console errors: ${errors.join(' | ')}`);
+});
+
+check('no pause when a scene appears for the first time', async ({ open, fail }) => {
+  const { page } = await open(paths.tr, viewports.desktop);
+  await start(page);
+  await page.waitForTimeout(300);
+  await page.evaluate(() => {
+    window.__long = [];
+    let last = performance.now();
+    const step = () => {
+      const at = performance.now();
+      if (at - last > 150) window.__long.push(`${document.querySelector('dialog.stage')?.dataset.t} s: ${Math.round(at - last)} ms`);
+      last = at;
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(250);
+  }
+  const long = await page.evaluate(() => window.__long);
+  if (long.length) fail(`the picture stopped at ${long.join(', ')}`);
 });
 
 check('turning the phone', async ({ open, fail }) => {
@@ -199,6 +232,17 @@ check('turning the phone', async ({ open, fail }) => {
   if (after.t !== before.t || after.scene !== before.scene) fail(`${JSON.stringify(before)} became ${JSON.stringify(after)}`);
   const box = await page.locator('dialog.stage canvas').boundingBox();
   if (box.width !== 844 || box.height !== 390) fail(`the scene is ${box.width} × ${box.height}`);
+});
+
+check('choosing a Grocery screen', async ({ open, fail }) => {
+  const { page } = await open(paths.tr, viewports.desktop);
+  await start(page);
+  for (let i = 0; i < 2; i++) await page.keyboard.press('ArrowRight');
+  await page.click('dialog.stage [data-front="1"]');
+  await page.waitForTimeout(100);
+  if ((await now(page)).mode !== 'exploring') fail('choosing a screen does not take over');
+  if ((await page.getAttribute('dialog.stage [data-front="1"]', 'aria-pressed')) !== 'true') fail('the meal plan is not marked as chosen');
+  if (!(await page.locator('dialog.stage [data-control="resume"]').isVisible())) fail('no way to continue');
 });
 
 const { base, close } = await serve();
