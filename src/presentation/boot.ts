@@ -24,6 +24,7 @@ export function chooseMode(env: { webgl2: boolean; saveData: boolean; reducedMot
   return env.reducedMotion ? 'stills' : 'live';
 }
 const wantsLessMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const videoShape = () => (innerHeight > innerWidth ? '9x16' : '16x9');
 const savesData = () => (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
 const readMode = () =>
   chooseMode({
@@ -66,13 +67,12 @@ function showVideo(own: Opening, from = 0, asked = false): void {
   own.video = true;
   own.session?.dispose();
   const text = copy[locale()];
-  const shape = innerHeight > innerWidth ? '9x16' : '16x9';
   const video = document.createElement('video');
   video.controls = true;
   video.playsInline = true;
   // Silent until asked, as in the live scene.
   video.muted = true;
-  video.src = `/media/presentation/presentation-${locale()}-${shape}.mp4`;
+  video.src = `/media/presentation/presentation-${locale()}-${videoShape()}.mp4`;
   video.setAttribute('aria-label', text.title);
   video.style.cssText = 'width:100%;height:100%;object-fit:contain';
   video.addEventListener(
@@ -102,6 +102,26 @@ function showVideo(own: Opening, from = 0, asked = false): void {
     },
   };
   own.dialog.replaceChildren(video, close);
+  video.addEventListener('error', () => {
+    if (own.closed) return;
+    const message = document.createElement('div');
+    message.setAttribute('role', 'alert');
+    message.style.cssText = 'position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;padding:72px 24px;text-align:center';
+    const said = document.createElement('p');
+    said.textContent = text.videoFailed;
+    const read = document.createElement('button');
+    read.type = 'button';
+    read.className = 'btn btn--primary';
+    read.textContent = text.toWritten;
+    read.addEventListener('click', () => {
+      // After the first listener, which gives the page back its scrolling and focus.
+      own.dialog.addEventListener('close', () => document.getElementById('presentation-written')?.scrollIntoView(), { once: true });
+      own.dialog.close();
+    });
+    message.append(said, read);
+    video.replaceWith(message);
+    read.focus();
+  });
   video.focus();
 }
 
@@ -143,8 +163,17 @@ export function boot(): void {
   const show = () => {
     const button = pageButton('start');
     if (button) button.hidden = savesData();
+    // The page is written with the wide file; an upright screen opens the other one.
+    const link = pageButton('video');
+    const size = link?.querySelector<HTMLElement>('[data-size-upright]');
+    if (link && size) {
+      const shape = videoShape();
+      link.setAttribute('href', `/media/presentation/presentation-${locale()}-${shape}.mp4`);
+      size.textContent = (shape === '9x16' ? size.dataset.sizeUpright : size.dataset.sizeWide) ?? '';
+    }
   };
   show();
+  addEventListener('resize', show);
   // For scripts/presentation-capture.mjs.
   if (new URLSearchParams(location.search).has('capture')) void start(true);
   // The switch sets <html lang>, then puts back the prerendered `hidden`.

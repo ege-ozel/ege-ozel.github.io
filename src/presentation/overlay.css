@@ -355,7 +355,8 @@
 
 .ov-slow {
   position: absolute;
-  top: calc(max(12px, env(safe-area-inset-top)) + 56px);
+  /* Under the Continue button, which may show at the same time. */
+  top: calc(max(12px, env(safe-area-inset-top)) + 112px);
   left: 50%;
   display: flex;
   align-items: center;

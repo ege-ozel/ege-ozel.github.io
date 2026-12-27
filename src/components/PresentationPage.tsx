@@ -35,7 +35,7 @@ export function PresentationPage({ locale }: { locale: Locale }) {
   const c = copy[locale];
   const newTab = ` (${t('link.newTab')})`;
 
-  const videoSize = `${(media[`${locale}-16x9`].bytes / 1_000_000).toLocaleString(locale, { maximumFractionDigits: 1, minimumFractionDigits: 1 })} MB`;
+  const videoSize = (shape: '16x9' | '9x16') => `${(media[`${locale}-${shape}`].bytes / 1_000_000).toLocaleString(locale, { maximumFractionDigits: 1, minimumFractionDigits: 1 })} MB`;
 
   const product = (id: string, picture: string, alt: string, body: ReactNode) => {
     const project = projects.find((p) => p.id === id);
@@ -81,7 +81,9 @@ export function PresentationPage({ locale }: { locale: Locale }) {
             <li>
               <a className="btn" data-present="video" href={`${MEDIA}/presentation-${locale}-16x9.mp4`}>
                 {c.video}
-                <span className="btn__meta">{videoSize}</span>
+                <span className="btn__meta" data-size-wide={videoSize('16x9')} data-size-upright={videoSize('9x16')}>
+                  {videoSize('16x9')}
+                </span>
               </a>
             </li>
           </ul>

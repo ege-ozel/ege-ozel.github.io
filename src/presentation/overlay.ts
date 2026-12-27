@@ -147,7 +147,9 @@ export function createOverlay(root: HTMLElement, locale: Locale, handlers: Handl
   const slow = el('div', { class: 'ov-slow', role: 'status', hidden: '' }, el('span', {}, c.slow));
   const toVideo = el('button', { type: 'button', class: 'ov-tab', 'data-control': 'to-video' }, c.video);
   toVideo.addEventListener('click', handlers.toVideo);
-  slow.append(toVideo);
+  const dismiss = button('close', c.dismiss, () => hide(slow));
+  dismiss.dataset.control = 'dismiss';
+  slow.append(toVideo, dismiss);
   const announce = el('p', { class: 'sr-only', 'aria-live': 'polite' });
   const layer = el('div', { class: 'ov' }, blur, title, labelLayer, linkLayer, ...panels, resume, slow, progress, controls, announce);
   root.tabIndex = -1;

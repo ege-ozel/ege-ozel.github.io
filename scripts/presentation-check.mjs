@@ -2,7 +2,7 @@
 // Checks the built presentation page (/presentation/) in Chrome. Runs a few checks at a time.
 import sharp from 'sharp';
 import { gzipSync } from 'node:zlib';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createServer } from 'vite';
 import { launch, openPage, root, runAll, serve, typeIssues } from './check-kit.mjs';
@@ -185,6 +185,13 @@ check('phone swipe', async ({ open, fail }) => {
   for (const issue of await typeIssues(page)) fail(`type: ${issue}`);
 });
 
+/** How many colour values of two pictures differ visibly. */
+const differing = async (...shots) => {
+  const [a, b] = await Promise.all(shots.map((shot) => sharp(shot).removeAlpha().raw().toBuffer()));
+  let count = 0;
+  for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > 8) count += 1;
+  return count;
+};
 const moment = async (page, t) => {
   await page.evaluate((at) => window.__renderAt(at), t);
   return page.screenshot();
@@ -246,14 +253,33 @@ check('turning the phone', async ({ open, fail }) => {
   if (after.t !== before.t || after.scene !== before.scene) fail(`${JSON.stringify(before)} became ${JSON.stringify(after)}`);
   const box = await page.locator('dialog.stage canvas').boundingBox();
   if (box.width !== 844 || box.height !== 390) fail(`the scene is ${box.width} × ${box.height}`);
+  // Turned while open and opened that way: the same framing.
+  const { page: other } = await open(paths.tr, { width: 844, height: 390 }, { hasTouch: true, isMobile: true });
+  await start(other);
+  await goTo(other, 'trackmesh');
+  await goTo(page, 'trackmesh');
+  await page.waitForTimeout(1600);
+  const off = await differing(await page.locator('dialog.stage canvas').screenshot(), await other.locator('dialog.stage canvas').screenshot());
+  if (off > 3000) fail(`the framing differs from a phone that was already turned (${off} values)`);
 });
 
 check('choosing a Grocery screen', async ({ open, fail }) => {
   const { page } = await open(paths.tr, viewports.desktop);
   await start(page);
   for (let i = 0; i < 2; i++) await page.keyboard.press('ArrowRight');
+  const picture = () => page.locator('dialog.stage canvas').screenshot();
+  await page.click('dialog.stage [data-front="0"]');
+  await page.waitForTimeout(1600);
+  const list = await picture();
   await page.click('dialog.stage [data-front="1"]');
-  await page.waitForTimeout(100);
+  await page.waitForTimeout(1600);
+  const plan = await picture();
+  if ((await differing(list, plan)) < 20000) fail('the picture does not change');
+  // Choosing it again draws on for a moment: nothing may still be on its way.
+  await page.click('dialog.stage [data-front="1"]');
+  await page.waitForTimeout(1600);
+  const left = await differing(plan, await picture());
+  if (left > 300) fail(`the screens stopped before their places, ${left} values still changed`);
   if ((await now(page)).mode !== 'exploring') fail('choosing a screen does not take over');
   if ((await page.getAttribute('dialog.stage [data-front="1"]', 'aria-pressed')) !== 'true') fail('the meal plan is not marked as chosen');
   if (!(await page.locator('dialog.stage [data-control="resume"]').isVisible())) fail('no way to continue');
@@ -506,24 +532,26 @@ check('data saver offers only the video, with its size', async ({ open, fail }) 
   if (!/\d,\d MB/.test(text)) fail(`the video button says "${text}"`);
 });
 
-check('what start downloads stays under 1.5 MB', async ({ open, fail }) => {
-  const { page } = await open(paths.en, viewports.desktop);
-  const sizes = new Map();
-  page.on('response', async (response) => {
-    const url = new URL(response.url());
-    if (!url.pathname.includes('.') || sizes.has(url.pathname)) return;
-    sizes.set(url.pathname, 0);
-    const body = await response.body().catch(() => Buffer.alloc(0));
-    // GitHub Pages compresses scripts and styles; pictures and sounds travel as they are.
-    sizes.set(url.pathname, /\.(js|css|wav)$/.test(url.pathname) ? gzipSync(body).length : body.length);
+for (const [locale, path] of Object.entries(paths)) {
+  check(`what start downloads stays under 1.5 MB, ${locale}`, async ({ open, fail }) => {
+    const { page } = await open(path, viewports.desktop);
+    const sizes = new Map();
+    page.on('response', async (response) => {
+      const url = new URL(response.url());
+      if (!url.pathname.includes('.') || sizes.has(url.pathname)) return;
+      sizes.set(url.pathname, 0);
+      const body = await response.body().catch(() => Buffer.alloc(0));
+      // GitHub Pages compresses scripts and styles; pictures and sounds travel as they are.
+      sizes.set(url.pathname, /\.(js|css)$/.test(url.pathname) ? gzipSync(body).length : body.length);
+    });
+    await start(page);
+    await page.click('dialog.stage [data-control="sound"]');
+    await page.waitForTimeout(1000);
+    const total = [...sizes.values()].reduce((a, b) => a + b, 0);
+    if (total > 1_500_000) fail(`${total} bytes`);
+    if (total < 500_000) fail(`only ${total} bytes seen, the measurement is broken`);
   });
-  await start(page);
-  await page.click('dialog.stage [data-control="sound"]');
-  await page.waitForTimeout(1000);
-  const total = [...sizes.values()].reduce((a, b) => a + b, 0);
-  if (total > 1_500_000) fail(`${total} bytes`);
-  if (total < 500_000) fail(`only ${total} bytes seen, the measurement is broken`);
-});
+}
 
 check('taking over early waits for the thing to stand', async ({ open, fail }) => {
   const { page } = await open(paths.en, viewports.desktop);
@@ -619,6 +647,56 @@ check('a slow computer gets less detail without freezing, then the offer of the 
   await page.waitForFunction(() => document.querySelector('dialog.stage video')?.currentTime > 1);
   const at = await video(page);
   if (at.t < t - 0.5 || at.t > t + 2) fail(`the scene was at ${t}, the video plays at ${at.t}`);
+});
+
+check('the slow notice leaves Continue free and can be dismissed', async ({ open, fail }) => {
+  const { page } = await open(paths.tr, viewports.phone);
+  await page.evaluate(() => {
+    const real = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (draw) => setTimeout(() => real(draw), 35);
+    window.cancelAnimationFrame = (id) => clearTimeout(id);
+  });
+  await start(page);
+  await page.waitForSelector('dialog.stage .ov-slow:not([hidden])', { timeout: 20000 });
+  await goTo(page, 'grocery');
+  await page.click('dialog.stage [data-front="1"]');
+  const box = (selector) => page.locator(`dialog.stage ${selector}`).boundingBox();
+  const [notice, pill] = [await box('.ov-slow'), await box('.ov-pill')];
+  if (notice.y < pill.y + pill.height && pill.y < notice.y + notice.height && notice.x < pill.x + pill.width && pill.x < notice.x + notice.width) fail('the notice covers Continue');
+  const dismiss = page.locator('dialog.stage [data-control="dismiss"]');
+  if (!(await dismiss.count())) return fail('the notice cannot be dismissed');
+  if ((await dismiss.boundingBox()).height < 40) fail('the dismiss button is under 40px');
+  await dismiss.click();
+  if (await page.locator('dialog.stage .ov-slow').isVisible()) fail('the notice stays');
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(200);
+  if ((await now(page)).scene !== 'trackmesh') fail('the keys stop working after dismissing');
+});
+
+check('the video button names the file it opens', async ({ open, fail }) => {
+  for (const [viewport, shape] of [[viewports.phone, '9x16'], [viewports.desktop, '16x9']]) {
+    const { page } = await open(paths.tr, viewport);
+    const link = page.locator('[data-present="video"]');
+    const href = await link.getAttribute('href');
+    if (!href.endsWith(`-${shape}.mp4`)) fail(`${shape}: the link goes to ${href}`);
+    const { size } = await stat(join(root, 'public', `media/presentation/presentation-tr-${shape}.mp4`));
+    const wanted = `${(size / 1e6).toFixed(1).replace('.', ',')} MB`;
+    if (!(await link.textContent()).includes(wanted)) fail(`${shape}: not ${wanted}`);
+  }
+});
+
+check('a video that cannot load says so', async ({ open, fail }) => {
+  const { page } = await open(paths.tr, viewports.phone);
+  await page.route('**/*.mp4', (route) => route.abort());
+  await page.click('[data-present="video"]');
+  const alert = page.locator('dialog.stage [role="alert"]');
+  await alert.waitFor({ timeout: 5000 }).catch(() => {});
+  if (!(await alert.count())) return fail('nothing is said');
+  if (await page.locator('dialog.stage video').count()) fail('the empty player is still there');
+  await alert.locator('button').click();
+  if (!(await closed(page))) fail('the dialog stays open');
+  await page.waitForTimeout(300);
+  if (!(await page.evaluate(() => Math.abs(document.querySelector('#presentation-written').getBoundingClientRect().top) < 200))) fail('the written page is not in view');
 });
 
 const { base, close } = await serve();

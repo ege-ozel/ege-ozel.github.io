@@ -49,10 +49,10 @@ export async function openLive(
   let beatHeard = -1;
   const pointer: [number, number] = [0, 0];
   let hovering: string | null = null;
-  // Frames still to draw while nothing plays, so easing settles and an idle scene costs nothing.
+  // Milliseconds still to draw while nothing plays, so easing settles and an idle scene costs nothing.
   let pending = 0;
   const wake = () => {
-    pending = 45;
+    pending = 1200;
   };
 
   const refresh = () => overlay.update(state, view, stage.hotspots(), stage.labels());
@@ -129,7 +129,11 @@ export async function openLive(
     const beating = state.mode === 'exploring' && sceneAt(state.t).id === 'chronobeat' && view.beatTime !== null;
     if (state.mode === 'playing') state = reduce(state, { type: 'tick', dt: ms / 1000 });
     audio.sync(state.t, state.mode === 'playing');
-    if (state.mode !== 'playing' && !beating && pending-- <= 0) return;
+    if (state.mode !== 'playing' && !beating) {
+      if (pending <= 0) return;
+      // A stalled frame counts as a short one: at least a few are always drawn.
+      pending -= Math.min(ms, 100);
+    }
 
     const ease = 1 - Math.exp(-ms / 180);
     // The three weights always add up to one, so the screens trade places together.

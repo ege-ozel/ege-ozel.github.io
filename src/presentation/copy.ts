@@ -50,6 +50,9 @@ const en = {
   soundOff: 'Turn sound off',
   loading: 'Loading',
   slow: 'The scene runs slowly on this device.',
+  dismiss: 'Dismiss this notice',
+  videoFailed: 'The video could not be loaded. The same story is on the page in writing.',
+  toWritten: 'Read it instead',
 };
 
 export type PresentationCopy = { [K in keyof typeof en]: string };
@@ -104,6 +107,9 @@ const tr: PresentationCopy = {
   soundOff: 'Sesi kapat',
   loading: 'Yükleniyor',
   slow: 'Sahne bu cihazda yavaş çalışıyor.',
+  dismiss: 'Bu uyarıyı kapat',
+  videoFailed: 'Video yüklenemedi. Aynı hikâye sayfada yazılı olarak duruyor.',
+  toWritten: 'Yazılı hâlini oku',
 };
 
 export const copy: Record<Locale, PresentationCopy> = { en, tr };
