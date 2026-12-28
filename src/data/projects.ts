@@ -355,7 +355,7 @@ export const projects: Project[] = [
     links: [{ kind: 'code', href: 'https://github.com/ege-ozel/voice-type' }],
   },
   {
-    id: 'mert-ozkan',
+    id: 'concept-site',
     title: 'Concept site',
     placement: 'more',
     device: 'desktop',
@@ -367,15 +367,15 @@ export const projects: Project[] = [
     myPart: { en: 'Solo project: design and build.', tr: 'Tek kişilik proje: tasarım ve geliştirme.' },
     tags: ['HTML', 'CSS', 'JavaScript'],
     poster: {
-      base: '/media/mert-ozkan',
+      base: '/media/concept-site',
       alt: {
-        en: 'Concept site: a large serif name above a chart of interest rates, the dollar, inflation and unemployment.',
-        tr: 'Konsept site: büyük serifli bir adın altında faiz, dolar, enflasyon ve işsizlik grafiği.',
+        en: 'Concept site Macro Notes: a large serif title above a chart of interest rates, the dollar, inflation and unemployment.',
+        tr: 'Macro Notes konsept sitesi: büyük serifli bir başlığın altında faiz, dolar, enflasyon ve işsizlik grafiği.',
       },
     },
     links: [
-      { kind: 'demo', href: 'https://ege-ozel.github.io/mert-ozkan/' },
-      { kind: 'code', href: 'https://github.com/ege-ozel/mert-ozkan' },
+      { kind: 'demo', href: 'https://ege-ozel.github.io/macro-notes/' },
+      { kind: 'code', href: 'https://github.com/ege-ozel/macro-notes' },
     ],
   },
   {

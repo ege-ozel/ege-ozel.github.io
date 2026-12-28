@@ -10,7 +10,7 @@ export const NAME_LINKS_PX = { x: 130, top: 800, w: 1100, row: 124 };
 
 /** The cards on the last frame: x, y, height above the desk, turn in degrees, width (in 10 cm). */
 export const CARDS = [
-  { id: 'mert-ozkan', x: -2.78, y: 1.62, z: 0.34, turn: 6, w: 1.1 },
+  { id: 'concept-site', x: -2.78, y: 1.62, z: 0.34, turn: 6, w: 1.1 },
   { id: 'trackmesh', x: -1.02, y: 1.72, z: 0.28, turn: -3, w: 1.18 },
   { id: 'metronome', x: 0.62, y: 1.74, z: 0.4, turn: 3, w: 1.14 },
   { id: 'wsm', x: 2.16, y: 1.66, z: 0.28, turn: -5, w: 1.18 },

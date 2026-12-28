@@ -36,7 +36,7 @@ describe('project data', () => {
   });
 
   it('lists the smaller projects in the agreed order and drops World of Cards', () => {
-    expect(moreProjects.map((p) => p.id)).toEqual(['interval-timer', 'desktuk', 'pdf-reader', 'woodcraft', 'voice-type', 'mert-ozkan']);
+    expect(moreProjects.map((p) => p.id)).toEqual(['interval-timer', 'desktuk', 'pdf-reader', 'woodcraft', 'voice-type', 'concept-site']);
     expect(projects.some((p) => p.id === 'world-of-cards')).toBe(false);
   });
 
