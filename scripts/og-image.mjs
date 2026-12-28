@@ -3,6 +3,7 @@
 // screens (public/media/grocery-case/*-1170.webp):
 //   public/og.png         the portfolio: name and role on the dark site background
 //   public/og-grocery.png the Grocery case study: title on the same dark background
+//   public/og-wsm.png the WSM case study: the same, with the extension's panels
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
@@ -80,3 +81,27 @@ await render({
     <text x="64" y="560" font-size="21" fill="#9a9eaa">ege-ozel.github.io/projects/grocery</text>
   </g>`,
 });
+
+// The WSM case study shows a desktop window, not phones.
+const panels = await sharp(join(root, 'public/media/wsm-case/panels.webp')).resize(760).png().toBuffer();
+await sharp({ create: { width: W, height: H, channels: 4, background: '#0d0f12' } })
+  .composite([
+    { input: panels, left: 500, top: 78 },
+    {
+      input: Buffer.from(`<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg"><g ${font} fill="#f2f2f5">
+    <text x="64" y="190" font-size="52" font-weight="700" letter-spacing="-1.5">Workspace</text>
+    <text x="64" y="248" font-size="52" font-weight="700" letter-spacing="-1.5">Agent Session</text>
+    <text x="64" y="306" font-size="52" font-weight="700" letter-spacing="-1.5">Manager</text>
+    <text x="64" y="370" font-size="25" fill="#69d8cc">VS Code extension</text>
+    <text x="64" y="408" font-size="21" fill="#9a9eaa">Claude Code and Codex sessions</text>
+    <text x="64" y="438" font-size="21" fill="#9a9eaa">of every project in one place</text>
+    <text x="64" y="560" font-size="21" fill="#9a9eaa">ege-ozel.github.io/projects/wsm</text>
+  </g></svg>`),
+      left: 0,
+      top: 0,
+    },
+  ])
+  .removeAlpha()
+  .png({ compressionLevel: 9, palette: true, quality: 90 })
+  .toFile(join(root, 'public/og-wsm.png'));
+console.log('public/og-wsm.png');

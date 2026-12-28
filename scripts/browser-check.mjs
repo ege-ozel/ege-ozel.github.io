@@ -210,16 +210,22 @@ task(async () => {
   await context.close();
 });
 
-// Grocery case study: static page, both languages, every width
-const casePages = { en: '/projects/grocery/', tr: '/tr/projects/grocery/' };
-for (const [locale, path] of Object.entries(casePages)) {
+// Case studies: static pages, both languages, every width
+const casePages = [
+  ['case', 'Grocery', 'grocery'],
+  ['case-wsm', 'Workspace Agent Session Manager', 'wsm'],
+].flatMap(([id, title, slug]) => [
+  [id, title, 'en', `/projects/${slug}/`],
+  [id, title, 'tr', `/tr/projects/${slug}/`],
+]);
+for (const [id, title, locale, path] of casePages) {
   for (const [name, viewport] of Object.entries(viewports)) {
     task(async () => {
-      const where = `case ${locale} ${name}`;
+      const where = `${id} ${locale} ${name}`;
       const { context, page, errors } = await open(path, viewport);
       if ((await page.getAttribute('html', 'lang')) !== locale) fail(where, 'wrong html lang');
       if ((await page.locator('h1').count()) !== 1) fail(where, 'not exactly one h1');
-      if ((await page.textContent('h1'))?.trim() !== 'Grocery') fail(where, 'h1 is not the Grocery title');
+      if ((await page.textContent('h1'))?.trim() !== title) fail(where, `h1 is not "${title}"`);
       const headlineLines = await page.evaluate(() =>
         [...document.querySelectorAll('h1, h2')].map((h) => ({
           text: h.textContent.trim(),
@@ -240,7 +246,7 @@ for (const [locale, path] of Object.entries(casePages)) {
       );
       if (smallTargets.length) fail(where, `touch targets under 40px: ${smallTargets.join(', ')}`);
       await checkType(page, where);
-      await page.screenshot({ path: join(shots, `case-${locale}-${name}-fold.png`) });
+      await page.screenshot({ path: join(shots, `${id}-${locale}-${name}-fold.png`) });
       // Go to every lazy screen and wait for it, then check every one did load.
       await page.evaluate(async () => {
         for (const img of document.images) {
@@ -252,7 +258,7 @@ for (const [locale, path] of Object.entries(casePages)) {
         [...document.querySelectorAll('img')].filter((img) => !(img.complete && img.naturalWidth > 0)).map((img) => img.alt),
       );
       if (broken.length) fail(where, `images not loaded: ${broken.join(' | ')}`);
-      await page.screenshot({ path: join(shots, `case-${locale}-${name}.png`), fullPage: true });
+      await page.screenshot({ path: join(shots, `${id}-${locale}-${name}.png`), fullPage: true });
       if (errors.length) fail(where, `console errors: ${errors.join(' | ')}`);
       await context.close();
     });
@@ -285,6 +291,30 @@ task(async () => {
   await page.click('.cs-top__home');
   await page.waitForLoadState('networkidle');
   if (new URL(page.url()).pathname !== '/tr/') fail(where, `back link went to ${page.url()}`);
+  if (errors.length) fail(where, `console errors: ${errors.join(' | ')}`);
+  await context.close();
+});
+
+// WSM case study: the recording waits for a click, then plays; the language switch stays on the page
+task(async () => {
+  const where = 'case-wsm recording';
+  const { context, page, errors } = await open('/projects/wsm/', viewports.desktop);
+  const video = page.locator('.cs-video video');
+  await video.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  if (await video.evaluate((v) => v.currentSrc && v.readyState > 0)) fail(where, 'the recording loaded without a click');
+  const played = await video.evaluate(async (v) => {
+    await v.play();
+    for (let i = 0; i < 60 && v.currentTime < 0.3; i++) await new Promise((r) => setTimeout(r, 50));
+    return { at: v.currentTime, width: v.videoWidth, height: v.videoHeight, seconds: v.duration };
+  });
+  if (played.at < 0.3) fail(where, 'the recording does not play');
+  if (played.width !== 1760 || played.height !== 1100 || Math.abs(played.seconds - 19) > 1) fail(where, `the recording is ${JSON.stringify(played)}`);
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await page.click('.cs-top .lang a[hreflang="tr"]');
+  await page.waitForFunction(() => document.documentElement.lang === 'tr', null, { timeout: 5000 }).catch(() => {});
+  if (new URL(page.url()).pathname !== '/tr/projects/wsm/') fail(where, `language link went to ${page.url()}`);
+  if (!(await page.textContent('#problem-title'))?.includes('Sorun')) fail(where, 'the page is not in Turkish after the switch');
   if (errors.length) fail(where, `console errors: ${errors.join(' | ')}`);
   await context.close();
 });

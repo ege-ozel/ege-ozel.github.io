@@ -28,6 +28,12 @@ export function start(container: HTMLElement, prerendered: boolean): void {
     });
     return;
   }
+  if (page === 'wsm') {
+    void import('./components/WsmCase').then(({ WsmCase }) => {
+      createRoot(container).render(<WsmCase locale={locale} />);
+    });
+    return;
+  }
   if (import.meta.env.DEV && page === 'presentation') {
     // Static as well, with its own script (src/entry-presentation.ts); this is only the dev-server preview.
     void import('./components/PresentationPage').then(({ PresentationPage }) => {

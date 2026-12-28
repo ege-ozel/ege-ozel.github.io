@@ -1,6 +1,6 @@
 // Writes every page in both languages from the client template and the SSR bundle:
 // dist/index.html and dist/tr/index.html (portfolio), dist/projects/grocery/index.html and
-// dist/tr/projects/grocery/index.html (Grocery case study), dist/presentation/index.html and
+// dist/tr/projects/grocery/index.html (Grocery case study), the same two under projects/wsm, dist/presentation/index.html and
 // dist/tr/presentation/index.html (one-minute presentation). Runs as the last step of `npm run build`.
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -26,6 +26,7 @@ const pages = {
     og: '/og-grocery.png',
     type: 'article',
   },
+  wsm: { path: (l) => `${prefix(l)}/projects/wsm/`, og: '/og-wsm.png', type: 'article' },
   presentation: { path: (l) => `${prefix(l)}/presentation/`, og: '/og-presentation.png', type: 'website' },
 };
 
