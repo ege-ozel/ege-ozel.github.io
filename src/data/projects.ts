@@ -58,8 +58,8 @@ export const projects: Project[] = [
       tr: 'Claude Code ve Codex oturumlarını çalışma alanındaki her klasör için listeleyen, bağlam ve kullanım sınırlarını durum çubuğunda gösteren VS Code eklentisi.',
     },
     myPart: {
-      en: 'Solo project, published on the VS Code Marketplace.',
-      tr: 'Tek kişilik proje; VS Code Marketplace’te yayında.',
+      en: 'Solo project, published on the VS Code Marketplace. Finished; no new features are planned.',
+      tr: 'Tek kişilik proje; VS Code Marketplace’te yayında. Tamamlandı, yeni özellik planlanmıyor.',
     },
     tags: ['TypeScript', 'VS Code Extension API', 'Node.js'],
     video: '/media/wsm.mp4',
