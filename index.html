@@ -208,7 +208,7 @@
         function picOf(i) {
           var list = zooms();
           var thumb = list[i].querySelector('img');
-          return { src: thumb.currentSrc || list[i].href, alt: thumb.alt };
+          return { src: thumb.currentSrc || list[i].href, big: list[i].href, alt: thumb.alt };
         }
         function image() {
           var frame = viewer().querySelector('.viewer__frame');
@@ -228,6 +228,13 @@
           var img = image();
           img.src = pic.src;
           img.alt = pic.alt;
+          // The page's own picture shows at once; the sharp one takes over when it has loaded.
+          var big = new Image();
+          var mine = at;
+          big.onload = function () {
+            if (at === mine) img.src = pic.big;
+          };
+          big.src = pic.big;
           viewer().querySelector('.viewer__count').textContent = at + 1 + ' / ' + n;
           return img;
         }

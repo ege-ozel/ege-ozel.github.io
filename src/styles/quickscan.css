@@ -280,4 +280,18 @@
   }
 }
 
-.quick__experience { width: fit-content; color: var(--accent); font-size: var(--fs-small); font-weight: var(--fw-medium); }
+.quick__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s-5);
+}
+
+.quick__links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-medium);
+  text-underline-offset: 3px;
+}

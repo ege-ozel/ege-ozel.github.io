@@ -1,6 +1,6 @@
 // Usage: npm run og   (after npm run case-media)
 // Writes the 1200×630 link previews for LinkedIn and other sites, both built from real Grocery
-// screens (public/media/grocery-case/*-390.webp):
+// screens (public/media/grocery-case/*-1170.webp):
 //   public/og.png         the portfolio: name and role on the dark site background
 //   public/og-grocery.png the Grocery case study: title on the same dark background
 import { join, resolve } from 'node:path';
@@ -10,7 +10,7 @@ import sharp from 'sharp';
 const root = resolve(fileURLToPath(import.meta.url), '../..');
 const W = 1200;
 const H = 630;
-const shot = (name) => join(root, `public/media/grocery-case/${name}-390.webp`);
+const shot = (name) => join(root, `public/media/grocery-case/${name}-1170.webp`);
 
 /** A screen in a rounded phone frame, `height` px tall. */
 async function phone(name, height, frame) {

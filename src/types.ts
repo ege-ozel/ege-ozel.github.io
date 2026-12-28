@@ -22,7 +22,8 @@ export interface Poster {
 export interface Project {
   id: string;
   title: string;
-  placement: 'featured' | 'more';
+  /** `hero` leads the page, `film` shows inside its product's card; the rest are cards and the compact grid. */
+  placement: 'hero' | 'featured' | 'more' | 'film';
   device: Device;
   accent: string;
   status?: Status;
@@ -31,8 +32,12 @@ export interface Project {
   notes?: { challenge: Text; approach: Text; status?: Text };
   tags: string[];
   poster: Poster | null;
-  /** Silent preview clip, MP4. */
-  video?: string;
+  /** More real screens, smaller, under the main one. */
+  shots?: Poster[];
+  /** Says where the pictures come from when they are not plain captures of the app. */
+  pictureNote?: Text;
+  /** A finished film, MP4 with sound. */
+  film?: string;
   links: ProjectLink[];
   /** The project's own case-study page, if it has one. */
   caseStudy?: 'grocery';
@@ -44,7 +49,7 @@ export interface Stat {
   label: Text;
 }
 
-/** A real app screen: files live at `${base}-390.{avif,webp}` (see scripts/case-media.mjs). */
+/** A real app screen: files live at `${base}-{390,1170}.{avif,webp}` (see scripts/grocery-screens.mjs). */
 export interface Shot {
   base: string;
   alt: Text;

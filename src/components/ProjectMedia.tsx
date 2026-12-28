@@ -1,88 +1,55 @@
-import { useEffect, useState } from 'react';
 import { createT } from '../i18n';
 import { useLightbox } from '../lightbox';
-import type { Device, Locale, Poster as PosterData, Project } from '../types';
-import { Icon } from './Icon';
-import { PreviewVideo } from './PreviewVideo';
+import type { Locale, Poster, Project } from '../types';
 
-const POSTER = {
-  desktop: { widths: [800, 1600], width: 1600, height: 1000, sizes: '(min-width: 960px) 760px, 100vw' },
-  mobile: { widths: [400, 800], width: 800, height: 1733, sizes: '(min-width: 960px) 240px, 45vw' },
-} as const;
+const WIDTH = 1600;
+const HEIGHT = 1000;
 
-function Poster({ poster, device, alt, eager }: { poster: PosterData; device: Device; alt: string; eager: boolean }) {
-  const spec = POSTER[device];
-  const srcSet = (ext: string) => spec.widths.map((w) => `${poster.base}-${w}.${ext} ${w}w`).join(', ');
+interface ScreenProps {
+  poster: Poster;
+  title: string;
+  locale: Locale;
+  /** How wide the picture is on the page, for picking a file that stays sharp. */
+  sizes: string;
+}
+
+/** One real app screen. It opens large in the lightbox; without script the link opens the picture. */
+export function Screen({ poster, title, locale, sizes }: ScreenProps) {
+  const t = createT(locale);
+  const openLightbox = useLightbox();
+  const srcSet = (ext: string) => [800, WIDTH].map((width) => `${poster.base}-${width}.${ext} ${width}w`).join(', ');
+  const src = `${poster.base}-${WIDTH}.webp`;
+  const alt = poster.alt[locale];
   return (
-    <picture>
-      <source type="image/avif" srcSet={srcSet('avif')} sizes={spec.sizes} />
-      <source type="image/webp" srcSet={srcSet('webp')} sizes={spec.sizes} />
-      <img
-        src={`${poster.base}-${spec.widths[1]}.webp`}
-        width={spec.width}
-        height={spec.height}
-        alt={alt}
-        loading={eager ? 'eager' : 'lazy'}
-        fetchPriority={eager ? 'high' : 'auto'}
-        decoding="async"
-      />
-    </picture>
+    <a
+      className="screen"
+      href={src}
+      aria-label={`${alt} (${t('case.enlarge')})`}
+      onClick={(event) => {
+        event.preventDefault();
+        openLightbox({ src, title, image: { alt, width: WIDTH, height: HEIGHT } });
+      }}
+    >
+      <picture>
+        <source type="image/avif" srcSet={srcSet('avif')} sizes={sizes} />
+        <source type="image/webp" srcSet={srcSet('webp')} sizes={sizes} />
+        <img src={src} width={WIDTH} height={HEIGHT} alt="" loading="lazy" decoding="async" />
+      </picture>
+    </a>
   );
 }
 
-interface Props {
-  project: Project;
-  locale: Locale;
-  eager: boolean;
-}
-
-export function ProjectMedia({ project, locale, eager }: Props) {
-  const t = createT(locale);
-  const openLightbox = useLightbox();
-  // The watch button only works after hydration, so it stays hidden in the prerendered page.
-  const [ready, setReady] = useState(false);
-  useEffect(() => setReady(true), []);
-  const video = project.poster ? project.video : undefined;
-  const preview = video && <PreviewVideo src={video} labels={{ play: t('media.play'), pause: t('media.pause') }} />;
+/** A card's pictures: the main screen, then up to two details under it. */
+export function ProjectMedia({ project, locale }: { project: Project; locale: Locale }) {
+  const { poster, shots = [], pictureNote, title } = project;
+  if (!poster) return null;
   return (
-    <div className={`media media--${project.device}`}>
-      <div className="media__frame">
-        <div className="media__screen">
-          {project.poster ? (
-            project.device === 'mobile' ? (
-              // Poster and clip share one phone frame, so the clip lands exactly on the poster.
-              <div className="media__phone">
-                <Poster poster={project.poster} device="mobile" alt={project.poster.alt[locale]} eager={eager} />
-                {preview}
-              </div>
-            ) : (
-              <>
-                <Poster poster={project.poster} device="desktop" alt={project.poster.alt[locale]} eager={eager} />
-                {preview}
-              </>
-            )
-          ) : (
-            <p className="media__empty">{t('media.empty')}</p>
-          )}
-          {video && (
-            <span className="media__progress" aria-hidden="true">
-              <span className="media__progress-fill" />
-            </span>
-          )}
-          {video && (
-            <button
-              type="button"
-              className="watch"
-              hidden={!ready}
-              onClick={() => openLightbox({ src: video, title: project.title, tall: project.device === 'mobile' })}
-            >
-              <Icon name="play" />
-              {t('media.watch')}
-              <span className="sr-only">: {project.title}</span>
-            </button>
-          )}
-        </div>
-      </div>
+    <div className="card__media">
+      <Screen poster={poster} title={title} locale={locale} sizes="(min-width: 960px) 600px, 92vw" />
+      {shots.map((shot) => (
+        <Screen key={shot.base} poster={shot} title={title} locale={locale} sizes="(min-width: 960px) 300px, 45vw" />
+      ))}
+      {pictureNote && <p className="card__note">{pictureNote[locale]}</p>}
     </div>
   );
 }

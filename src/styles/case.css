@@ -289,44 +289,11 @@
   font-size: var(--fs-body);
 }
 
-/* The other features beside the recording, so neither leaves half the width empty. */
+/* The other features, after the main steps. */
 .cs-more {
   display: grid;
   gap: var(--s-6);
   padding-top: var(--s-6);
-}
-
-@media (min-width: 760px) {
-  .cs-more {
-    grid-template-columns: minmax(0, 1fr) 300px;
-    column-gap: var(--s-7);
-    align-items: start;
-  }
-}
-
-.cs-cards--stack {
-  grid-template-columns: 1fr;
-  gap: var(--s-5);
-  max-width: var(--measure);
-}
-
-.cs-video {
-  display: grid;
-  gap: var(--s-2);
-  justify-items: start;
-  margin: 0;
-}
-
-.cs-video video {
-  width: min(100%, 300px);
-  height: auto;
-  border: 5px solid var(--bezel);
-  border-radius: 22px;
-  background: var(--surface-2);
-}
-
-.cs-video figcaption {
-  max-width: var(--measure);
 }
 
 /* Architecture flow */

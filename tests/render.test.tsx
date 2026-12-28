@@ -1,6 +1,4 @@
-import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { ProjectCard } from '../src/components/ProjectCard';
 import { featuredProjects, moreProjects } from '../src/data/projects';
 import { renderPage } from '../src/entry-server';
 
@@ -60,10 +58,10 @@ describe('prerendered page', () => {
     expect(en.html).toContain('href="https://www.linkedin.com/in/ege-%C3%B6zel-a721231bb"');
   });
 
-  it('prerenders the three Grocery screens first and eagerly, one with high priority, and every card poster lazily', () => {
+  it('prerenders the three Grocery screens first and eagerly, one with high priority, and every project picture lazily', () => {
     // The portrait is a small header image; the rest are screens and posters.
     const images = [...en.html.matchAll(/<img\b[^>]*>/g)].map((m) => m[0]).filter((img) => !img.includes('portrait'));
-    expect(images.length).toBe(3 + featuredProjects.filter((p) => p.poster).length);
+    expect(images.length).toBe(3 + [...featuredProjects, ...moreProjects].reduce((n, p) => n + (p.poster ? 1 : 0) + (p.shots?.length ?? 0), 0));
     for (const img of images.slice(0, 3)) {
       expect(img).toContain('/media/grocery-case/');
       expect(img).toContain('loading="eager"');
@@ -79,7 +77,7 @@ describe('prerendered page', () => {
     expect(tr.html).toContain('href="/tr/projects/grocery/"');
     expect(en.html).not.toContain('TrackMesh: DAW projects');
     expect(en.html.match(/<article id="[^"]+" class="card"/g)?.length).toBe(featuredProjects.length);
-    expect(en.html.indexOf('id="grocery-title"')).toBeLessThan(en.html.indexOf('id="trackmesh-title"'));
+    expect(en.html.indexOf('id="wsm-title"')).toBeLessThan(en.html.indexOf('id="trackmesh-title"'));
   });
 
   it('includes every project in the page navigation', () => {
@@ -93,9 +91,10 @@ describe('prerendered page', () => {
   it('offers a clearly labelled sample demo in both languages', () => {
     expect(en.html).toContain('id="grocery-demo"');
     expect(en.html).toContain('does not run the app');
-    expect(tr.html).toContain('gerçek uygulamanın öneri motorunu ve eşitlemesini çalıştırmaz');
-    expect(tr.html).toContain('Plana ekle');
-    expect(tr.html).toContain('Örnek yemekler');
+    expect(tr.html).toContain('uygulamanın öneri motorunu çalıştırmaz');
+    // Closed until its button opens it, so the page starts calm.
+    expect(en.html).not.toMatch(/<details[^>]*id="grocery-demo"[^>]*\sopen/);
+    expect(en.html).toContain('href="#grocery-demo"');
   });
 
   it('marks the current language and links to the other', () => {
@@ -104,31 +103,24 @@ describe('prerendered page', () => {
     expect(tr.html).toMatch(/<a href="\/tr\/" hrefLang="tr" lang="tr" aria-current="page">TR<\/a>/);
   });
 
-  it('shows a placeholder only for featured projects still waiting for media', () => {
-    const waiting = featuredProjects.filter((p) => !p.poster).length;
-    expect(en.html.match(/class="media__empty"/g)?.length ?? 0).toBe(waiting);
+  it('keeps choices few: at most three buttons per project and one main button each', () => {
+    const lists = [...en.html.matchAll(/<ul class="links"[\s\S]*?<\/ul>/g)].map((m) => m[0]);
+    expect(lists).toHaveLength(featuredProjects.length + moreProjects.length);
+    for (const list of lists) {
+      const buttons = list.match(/class="btn/g)?.length ?? 0;
+      expect(buttons).toBeGreaterThan(0);
+      expect(buttons).toBeLessThanOrEqual(3);
+      expect(list.match(/btn--primary/g)?.length ?? 0).toBeLessThanOrEqual(1);
+    }
   });
 
-  it('marks every featured clip for hydration and never preloads a video', () => {
-    const clips = featuredProjects.filter((p) => p.poster && p.video).length;
-    expect(en.html.match(/data-hydrate/g)?.length).toBe(clips);
-    expect(en.html).not.toContain('.mp4');
-    for (const video of en.html.match(/<video\b[^>]*>/g) ?? []) expect(video).toContain('preload="none"');
-  });
-
-  it('offers a watch button for each featured clip, and renders the lightbox closed', () => {
-    const clips = featuredProjects.filter((p) => p.poster && p.video).length;
-    expect(en.html.match(/class="watch/g)?.length).toBe(clips);
+  it('hydrates the page, plays no video by itself and renders the lightbox closed', () => {
+    expect(en.html).toContain('data-hydrate');
+    expect(en.html).not.toMatch(/<video\b/);
+    expect(en.html.match(/\.mp4/g)).toHaveLength(1);
+    expect(en.html).toContain('href="/media/trackmesh-film.mp4"');
     expect(en.html).toMatch(/<dialog\b[^>]*class="lightbox"/);
     expect(en.html).not.toMatch(/<dialog\b[^>]*\sopen[\s=>]/);
-  });
-
-  it('marks a card with a video for hydration and never preloads it', () => {
-    const withVideo = { ...featuredProjects[0], video: '/media/woodcraft.mp4' };
-    const html = renderToString(<ProjectCard project={withVideo} locale="en" eager={false} />);
-    expect(html).toContain('data-hydrate');
-    expect(html).toContain('preload="none"');
-    expect(html).not.toContain('woodcraft.mp4');
   });
 
   it('leads to the presentation in the same language, after the CV', () => {
@@ -192,13 +184,11 @@ describe('Grocery case study', () => {
     expect(caseTr.html).toContain('Ozan Özel projeyi');
   });
 
-  it('loads the first screen eagerly, the rest lazily, and never preloads the recording', () => {
+  it('loads the first screen eagerly and the rest lazily', () => {
     const images = [...caseEn.html.matchAll(/<img\b[^>]*>/g)].map((m) => m[0]);
     expect(images[0]).toContain('loading="eager"');
     for (const img of images.slice(1)) expect(img).toContain('loading="lazy"');
     for (const img of images) expect(img).toMatch(/alt="[^"]{20,}"/);
-    expect(caseEn.html).toMatch(/<video\b[^>]*preload="none"/);
-    expect(caseEn.html).toMatch(/<video\b[^>]*controls/);
   });
 
   it('needs no JavaScript: nothing on the page asks to be hydrated', () => {

@@ -10,6 +10,7 @@ html {
 }
 
 body {
+  position: relative;
   margin: 0;
   background: var(--bg);
   color: var(--text);
@@ -172,8 +173,7 @@ html {
 
 /* Press feedback: the button answers the moment it is pressed. */
 @media (prefers-reduced-motion: no-preference) {
-  .btn:active,
-  .watch:active {
+  .btn:active {
     transform: scale(0.97);
   }
 }

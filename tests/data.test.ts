@@ -30,12 +30,13 @@ describe('project data', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it('features Grocery first, then the session manager and the timer, with TrackMesh after them', () => {
-    expect(featuredProjects.map((p) => p.id)).toEqual(['grocery', 'wsm', 'trackmesh', 'metronome']);
+  it('gives Grocery the hero and features the session manager, TrackMesh and Chronobeat after it', () => {
+    expect(featuredProjects.map((p) => p.id)).toEqual(['wsm', 'trackmesh', 'metronome']);
+    expect(projects.filter((p) => p.placement === 'hero').map((p) => p.id)).toEqual(['grocery']);
   });
 
   it('lists the smaller projects in the agreed order and drops World of Cards', () => {
-    expect(moreProjects.map((p) => p.id)).toEqual(['interval-timer', 'desktuk', 'pdf-reader', 'woodcraft', 'voice-type', 'mert-ozkan', 'trackmesh-film']);
+    expect(moreProjects.map((p) => p.id)).toEqual(['interval-timer', 'desktuk', 'pdf-reader', 'woodcraft', 'voice-type', 'mert-ozkan']);
     expect(projects.some((p) => p.id === 'world-of-cards')).toBe(false);
   });
 
@@ -64,28 +65,26 @@ describe('project data', () => {
     }
   });
 
-  it('has every poster file the markup asks for', () => {
-    for (const project of projects) {
-      if (!project.poster) continue;
-      const widths = project.device === 'desktop' ? [800, 1600] : [400, 800];
-      for (const width of widths) {
+  it('has every picture the markup asks for, at both widths', () => {
+    for (const poster of projects.flatMap((p) => [...(p.poster ? [p.poster] : []), ...(p.shots ?? [])])) {
+      for (const width of [800, 1600]) {
         for (const ext of ['avif', 'webp']) {
-          const file = join('public', `${project.poster.base}-${width}.${ext}`);
+          const file = join('public', `${poster.base}-${width}.${ext}`);
           expect(existsSync(file), file).toBe(true);
         }
       }
     }
   });
 
-  it('gives every featured project a poster and a preview clip that exist', () => {
-    for (const p of featuredProjects) {
-      expect(p.poster, p.id).not.toBeNull();
-      expect(Boolean(p.video && existsSync(join('public', p.video))), p.id).toBe(true);
-    }
+  it('shows a real screen for every project, and two details for each featured one', () => {
+    for (const p of [...featuredProjects, ...moreProjects]) expect(p.poster, p.id).not.toBeNull();
+    for (const p of featuredProjects) expect(p.shots, p.id).toHaveLength(2);
   });
 
-  it('has a clip file for every project that names one', () => {
-    for (const p of projects) if (p.video) expect(existsSync(join('public', p.video)), p.video).toBe(true);
+  it('has the film TrackMesh links to', () => {
+    const films = projects.flatMap((p) => (p.film ? [p.film] : []));
+    expect(films).toEqual(['/media/trackmesh-film.mp4']);
+    for (const film of films) expect(existsSync(join('public', film)), film).toBe(true);
   });
 });
 
@@ -94,7 +93,9 @@ describe('hero and profile data', () => {
     expect(hero.projectId).toBe('grocery');
     expect(hero.shots).toHaveLength(3);
     for (const shot of hero.shots) {
-      for (const ext of ['avif', 'webp']) expect(existsSync(join('public', `${shot.base}-390.${ext}`)), shot.base).toBe(true);
+      for (const ext of ['avif', 'webp']) {
+        for (const width of [390, 1170]) expect(existsSync(join('public', `${shot.base}-${width}.${ext}`)), shot.base).toBe(true);
+      }
     }
   });
 
@@ -109,13 +110,13 @@ describe('hero and profile data', () => {
     expect(grocery?.myPart.tr).toContain('Ozan Özel');
   });
 
-  it('has every case-study screen and the recording', () => {
+  it('has every case-study screen', () => {
     const shots = [groceryCase.intro.shot, ...groceryCase.walkthrough.steps.flatMap((step) => step.shots)];
     for (const shot of shots) {
-      for (const ext of ['avif', 'webp']) expect(existsSync(join('public', `${shot.base}-390.${ext}`)), shot.base).toBe(true);
+      for (const ext of ['avif', 'webp']) {
+        for (const width of [390, 1170]) expect(existsSync(join('public', `${shot.base}-${width}.${ext}`)), shot.base).toBe(true);
+      }
     }
-    expect(existsSync(join('public', groceryCase.walkthrough.video.src))).toBe(true);
-    expect(existsSync(join('public', groceryCase.walkthrough.video.poster))).toBe(true);
   });
 
   it('counts all 112 decisions from the register', () => {

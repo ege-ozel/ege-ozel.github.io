@@ -29,10 +29,22 @@
 /* More work */
 .more {
   display: grid;
-  gap: var(--s-6);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
+  gap: var(--s-6) var(--s-5);
+}
+
+.more__item {
+  display: flex;
+  flex-direction: column;
+}
+
+.more__item .links {
+  margin-top: auto;
+  padding-top: var(--s-3);
 }
 
 .more__title {
+  margin-top: var(--s-3);
   font-size: var(--fs-subhead);
   font-weight: var(--fw-semibold);
 }
@@ -41,16 +53,6 @@
   max-width: var(--measure);
   margin-top: var(--s-1);
   color: var(--text-2);
-}
-
-.more__tags {
-  margin-top: var(--s-2);
-  color: var(--text-2);
-  font-size: var(--fs-small);
-}
-
-.more__item .links {
-  margin-top: var(--s-3);
 }
 
 /* Experience */

@@ -42,7 +42,7 @@ export function HeroScreens({ shots, locale }: { shots: ShotData[]; locale: Loca
   const enlarge = useRef<(i: number) => void>(() => {});
   enlarge.current = (i: number) => {
     const shot = shots[i];
-    if (shot) openLightbox({ src: `${shot.base}-390.webp`, title: 'Grocery', image: { alt: shot.alt[locale], width: 390, height: 844 } });
+    if (shot) openLightbox({ src: `${shot.base}-1170.webp`, title: 'Grocery', image: { alt: shot.alt[locale], width: 390, height: 844 } });
   };
 
   useEffect(() => {

@@ -94,21 +94,22 @@ export function QuickScan({ locale }: { locale: Locale }) {
             {t('link.presentation')}
           </a>
         </li>
+      </ul>
+      <ul className="quick__links">
         <li>
-          <CopyEmail email={profile.email} label={t('link.copyEmail')} copied={t('link.copied')} />
-        </li>
-        <li>
-          <ExternalLink className="btn" href={profile.linkedin} hint={newTab}>
+          <ExternalLink href={profile.linkedin} hint={newTab}>
             {t('link.linkedin')}
           </ExternalLink>
         </li>
         <li>
-          <ExternalLink className="btn" href={profile.github} hint={newTab}>
+          <ExternalLink href={profile.github} hint={newTab}>
             {t('link.github')}
           </ExternalLink>
         </li>
+        <li>
+          <CopyEmail email={profile.email} label={t('link.copyEmail')} copied={t('link.copied')} />
+        </li>
       </ul>
-      <a className="quick__experience" href="#experience">{t('profile.viewExperience')} →</a>
       <p className="quick__intro">{profile.intro[locale]}</p>
 
       <dl className="stats" aria-label={t('profile.stats')}>

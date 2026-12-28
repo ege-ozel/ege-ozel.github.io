@@ -7,6 +7,7 @@ import { PageNav } from './components/PageNav';
 import { ProjectCard } from './components/ProjectCard';
 import { QuickScan } from './components/QuickScan';
 import { Section } from './components/Section';
+import { ToTop } from './components/ToTop';
 import { featuredProjects } from './data/projects';
 import { createT } from './i18n';
 import { LightboxProvider } from './lightbox';
@@ -22,7 +23,7 @@ export function App({ locale }: { locale: Locale }) {
         {t('skip')}
       </a>
       <PageNav locale={locale} />
-      <div className="shell">
+      <div className="shell" data-hydrate="">
         <QuickScan locale={locale} />
         <main className="content">
           <FeaturedHero locale={locale} />
@@ -30,13 +31,12 @@ export function App({ locale }: { locale: Locale }) {
           <Section id="work" title={t('work.title')}>
             <div className="cards">
               {featuredProjects.map((project) => (
-                // The hero screens are above the fold, so every card poster loads lazily.
-                <ProjectCard key={project.id} project={project} locale={locale} eager={false} />
+                <ProjectCard key={project.id} project={project} locale={locale} />
               ))}
             </div>
           </Section>
           <Arrangement locale={locale} kind={kind} setKind={setKind} />
-          <Section id="more" split title={t('more.title')}>
+          <Section id="more" title={t('more.title')}>
             <MoreWork locale={locale} />
           </Section>
           <Section id="experience" split title={t('experience.title')}>
@@ -51,6 +51,7 @@ export function App({ locale }: { locale: Locale }) {
           <footer className="footer">{t('footer.note')}</footer>
         </main>
       </div>
+      <ToTop locale={locale} />
     </LightboxProvider>
   );
 }

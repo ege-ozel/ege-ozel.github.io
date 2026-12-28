@@ -23,10 +23,8 @@ const task = (run) => tasks.push(run);
 
 const viewports = { phone: { width: 375, height: 812 }, tablet: { width: 768, height: 1024 }, desktop: { width: 1440, height: 900 } };
 const pages = { en: '/', tr: '/tr/' };
-const cardClipRequests = (page) =>
-  page.evaluate(() =>
-    performance.getEntriesByType('resource').filter((r) => r.name.endsWith('.mp4') && !r.name.includes('/hero-')).length,
-  );
+const videoRequests = (page) =>
+  page.evaluate(() => performance.getEntriesByType('resource').filter((r) => r.name.endsWith('.mp4')).length);
 
 for (const [locale, path] of Object.entries(pages)) {
   for (const [name, viewport] of Object.entries(viewports)) {
@@ -44,11 +42,19 @@ for (const [locale, path] of Object.entries(pages)) {
       const cvBottom = await page.evaluate(() => document.querySelector('.quick .btn--primary').getBoundingClientRect().bottom);
       if (cvBottom > viewport.height) fail(where, `CV button below the fold (${Math.round(cvBottom)}px)`);
       const smallTargets = await page.evaluate(() =>
-        [...document.querySelectorAll('a.btn, .lang a, .notes summary, .watch:not([hidden])')]
+        [...document.querySelectorAll('a.btn, .lang a, .quick__links a, .notes summary')]
           .filter((el) => el.getBoundingClientRect().height < 40)
           .map((el) => el.textContent.trim()),
       );
       if (smallTargets.length) fail(where, `touch targets under 40px: ${smallTargets.join(', ')}`);
+      const unnamed = await page.evaluate(() =>
+        [...document.querySelectorAll('.arr__link')].filter((lane) => {
+          const name = lane.querySelector('.arr__name').getBoundingClientRect();
+          const track = lane.querySelector('.arr__track').getBoundingClientRect();
+          return name.width < 40 || (name.right > track.left + 1 && name.bottom > track.top + 1);
+        }).length,
+      );
+      if (unnamed) fail(where, `${unnamed} timeline names are hidden behind their lane`);
       await checkType(page, where);
       await page.screenshot({ path: join(shots, `${locale}-${name}-fold.png`) });
       const hidden = [];
@@ -69,7 +75,7 @@ for (const [locale, path] of Object.entries(pages)) {
   }
 }
 
-// Desktop: skip link, JS weight, no card clip before intent, hero loop, lightbox focus, hover, language switch
+// Desktop: skip link, JS weight, no video before intent, the sample, lightbox focus, hover, language switch
 task(async () => {
   const where = 'en desktop';
   const { context, page, errors } = await open('/', viewports.desktop);
@@ -83,23 +89,40 @@ task(async () => {
     performance.getEntriesByType('resource').filter((r) => r.name.endsWith('.js')).reduce((sum, r) => sum + r.encodedBodySize, 0),
   );
   if (js > 320_000) fail(where, `${js} bytes of JS loaded`);
-  if (await cardClipRequests(page)) fail(where, 'a card clip was requested before any interaction');
+  if (await videoRequests(page)) fail(where, 'a video was requested before any interaction');
   // The featured hero opens the Grocery sample on the same page.
   const caseHref = await page.locator('.hero .btn--primary').getAttribute('href');
   if (caseHref !== '#grocery-demo') fail(where, `hero sample link is ${caseHref}`);
 
-  // The Grocery card's clip opens in the lightbox; Escape closes it and focus returns.
-  const watch = page.locator('.card .watch').first();
-  await watch.scrollIntoViewIfNeeded();
-  await watch.focus();
-  await watch.press('Enter');
-  await page.waitForTimeout(500);
-  if (!(await page.evaluate(() => document.querySelector('dialog.lightbox').open))) fail(where, 'lightbox did not open');
-  await page.keyboard.press('Escape');
-  await page.waitForTimeout(300);
-  if (await page.evaluate(() => document.querySelector('dialog.lightbox').open)) fail(where, 'Escape did not close the lightbox');
-  if (!(await page.evaluate(() => document.activeElement?.classList.contains('watch')))) {
-    fail(where, 'focus did not return to the watch button');
+  if (await page.locator('#grocery-demo').isVisible()) fail(where, 'the sample shows before its button is pressed');
+  await page.click('.hero .btn--primary');
+  await page.waitForSelector('.sample', { timeout: 5000 }).catch(() => {});
+  const items = () => page.locator('.sample__list li').count();
+  const before = await items();
+  await page.locator('.sample__stepper button:last-child').nth(1).click();
+  if ((await items()) <= before) fail(where, 'adding a meal did not grow the shopping list');
+  await page.locator('.sample__list input').first().check();
+  await page.click('#grocery-demo > summary');
+  await page.waitForTimeout(200);
+
+  // A screen and the film open in the lightbox; Escape closes it and focus returns.
+  for (const [name, target, content] of [
+    ['screen', '.card .screen', '.lightbox__image'],
+    ['film', '.card a[href$=".mp4"]', '.lightbox__video'],
+  ]) {
+    const opener = page.locator(target).first();
+    await opener.scrollIntoViewIfNeeded();
+    await opener.focus();
+    await opener.press('Enter');
+    await page.waitForTimeout(500);
+    if (!(await page.locator(`dialog.lightbox[open] ${content}`).count())) fail(where, `the ${name} did not open in the lightbox`);
+    if (name === 'film') {
+      await page.waitForFunction(() => document.querySelector('.lightbox__video').currentTime > 0.3, null, { timeout: 5000 }).catch(() => fail(where, 'the film does not play'));
+    }
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+    if (await page.evaluate(() => document.querySelector('dialog.lightbox').open)) fail(where, `Escape did not close the ${name}`);
+    if (!(await opener.evaluate((el) => el === document.activeElement))) fail(where, `focus did not return after the ${name}`);
   }
 
   const card = page.locator('.card').first();
@@ -107,8 +130,7 @@ task(async () => {
   await card.hover();
   await page.waitForTimeout(700);
   const lift = await card.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m42);
-  if (Math.round(lift) !== 0) fail(where, `card moves on hover (${lift}px); hover should only firm the border and play the clip`);
-  if (!(await card.evaluate((el) => !el.querySelector('.media__video')?.paused))) fail(where, 'hover did not start the card clip');
+  if (Math.round(lift) !== 0) fail(where, `card moves on hover (${lift}px); hover should only firm the border`);
 
   await page.locator('.notes summary').first().click();
   if (!(await page.locator('.notes').first().evaluate((el) => el.open))) fail(where, 'technical notes did not open');
@@ -123,19 +145,34 @@ task(async () => {
   await context.close();
 });
 
-// Touch phone: a card clip plays when it scrolls into view, and only one at a time
+// Touch phone: every project picture loads sharp enough for the screen
 task(async () => {
   const where = 'en touch phone';
-  const { context, page, errors } = await open('/', viewports.phone, { hasTouch: true, isMobile: true });
-  const cards = await page.locator('.card:has(.media__video)').all();
-  for (const card of cards) {
-    await card.locator('.media__video').evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
-    await page.waitForTimeout(1200);
-    const playing = await page.evaluate(() => [...document.querySelectorAll('.media__video')].filter((v) => !v.paused).length);
-    const own = await card.evaluate((el) => !el.querySelector('.media__video').paused);
-    if (!own) fail(where, `${await card.locator('h3').textContent()} clip did not play in view`);
-    if (playing !== 1) fail(where, `${playing} card clips playing at once`);
+  const { context, page, errors } = await open('/', viewports.phone, { hasTouch: true, isMobile: true, deviceScaleFactor: 3 });
+  const soft = await page.evaluate(async () => {
+    const found = [];
+    for (const img of document.querySelectorAll('.screen img, .hero .is-front .shot')) {
+      img.scrollIntoView({ block: 'center', behavior: 'instant' });
+      for (let i = 0; i < 100 && !(img.complete && img.naturalWidth); i++) await new Promise((r) => setTimeout(r, 30));
+      // The file's own width over the drawn width; two pixels per point is sharp to the eye.
+      const file = Number(img.currentSrc.match(/-(\d+)\.\w+$/)?.[1] ?? 0);
+      if (file < img.getBoundingClientRect().width * 2) found.push(`${img.currentSrc.split('/').pop()} at ${Math.round(img.getBoundingClientRect().width)}px`);
+    }
+    return found;
+  });
+  if (soft.length) fail(where, `blurry pictures: ${soft.join(', ')}`);
+  // Back to the top: away on the first screen, at the bottom right further down, and it works.
+  const toTop = page.locator('.to-top a');
+  const seen = () => toTop.evaluate((el) => { const box = el.getBoundingClientRect(); return box.top < innerHeight && box.bottom > 0 && box.right <= innerWidth; });
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  if (await seen()) fail(where, 'the back-to-top button shows on the first screen');
+  for (const part of [0.4, 1]) {
+    await page.evaluate((p) => window.scrollTo({ top: document.documentElement.scrollHeight * p, behavior: 'instant' }), part);
+    if (!(await seen())) fail(where, `no back-to-top button at ${part * 100}% of the page`);
   }
+  await page.screenshot({ path: join(shots, 'to-top.png') });
+  await toTop.click();
+  await page.waitForFunction(() => scrollY < 5, null, { timeout: 4000 }).catch(() => fail(where, 'the back-to-top button does not reach the top'));
   if (errors.length) fail(where, `console errors: ${errors.join(' | ')}`);
   await context.close();
 });
@@ -145,11 +182,11 @@ task(async () => {
   const { context, page } = await open('/', viewports.phone, { javaScriptEnabled: false });
   const ok = await page.evaluate(
     () =>
-      document.querySelectorAll('.card').length === 4 &&
-      document.querySelector('h1')?.textContent === 'Ege Özel' &&
-      [...document.querySelectorAll('.watch')].every((b) => b.hidden),
+      document.querySelectorAll('.card').length === 3 &&
+      document.querySelectorAll('.more__item').length === 6 &&
+      document.querySelector('h1')?.textContent === 'Ege Özel',
   );
-  if (!ok) fail('en no-JS', 'content missing or a watch button visible without JavaScript');
+  if (!ok) fail('en no-JS', 'content missing without JavaScript');
   await context.close();
 });
 
@@ -165,7 +202,7 @@ task(async () => {
   await page.waitForTimeout(450);
   const lift = await card.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m42);
   if (lift !== 0) fail(where, `card still lifts (${lift})`);
-  if (await cardClipRequests(page)) fail(where, 'a card clip loaded without a click');
+  if (await videoRequests(page)) fail(where, 'a video loaded without a click');
   const animated = await page.evaluate(
     () => [...document.querySelectorAll('.enter, .card')].filter((el) => getComputedStyle(el).animationName !== 'none').length,
   );
@@ -215,9 +252,6 @@ for (const [locale, path] of Object.entries(casePages)) {
         [...document.querySelectorAll('img')].filter((img) => !(img.complete && img.naturalWidth > 0)).map((img) => img.alt),
       );
       if (broken.length) fail(where, `images not loaded: ${broken.join(' | ')}`);
-      if (await page.evaluate(() => performance.getEntriesByType('resource').some((r) => r.name.endsWith('.mp4')))) {
-        fail(where, 'the recording loaded before play');
-      }
       await page.screenshot({ path: join(shots, `case-${locale}-${name}.png`), fullPage: true });
       if (errors.length) fail(where, `console errors: ${errors.join(' | ')}`);
       await context.close();
@@ -225,7 +259,7 @@ for (const [locale, path] of Object.entries(casePages)) {
   }
 }
 
-// Case study on desktop: skip link, table of contents, recording, language and back links
+// Case study on desktop: skip link, table of contents, viewer, language and back links
 task(async () => {
   const where = 'case en desktop';
   const { context, page, errors } = await open('/projects/grocery/', viewports.desktop);
@@ -238,11 +272,11 @@ task(async () => {
   await page.waitForFunction(() => Math.abs(document.getElementById('nutrition').getBoundingClientRect().top) < 40, null, { timeout: 3000 }).catch(() => {});
   const top = await page.evaluate(() => document.getElementById('nutrition').getBoundingClientRect().top);
   if (Math.abs(top) > 40) fail(where, `table of contents left #nutrition at ${Math.round(top)}px`);
-  const video = page.locator('.cs-video video');
-  await video.scrollIntoViewIfNeeded();
-  await video.evaluate((el) => el.play());
-  await page.waitForTimeout(1500);
-  if ((await video.evaluate((el) => el.currentTime)) < 0.5) fail(where, 'the recording does not play');
+  // A screen opens in the viewer and trades the page's picture for the sharp file.
+  await page.locator('.cs-shots a.zoom').first().click();
+  await page.waitForFunction(() => /-1170\.webp$/.test(document.querySelector('.viewer__image')?.src ?? ''), null, { timeout: 4000 }).catch(() => fail(where, 'the viewer does not show the sharp screen'));
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(500);
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   await page.click('.cs-top .lang a[hreflang="tr"]');
   // The switch swaps the language in place (no page load): wait for the new language.

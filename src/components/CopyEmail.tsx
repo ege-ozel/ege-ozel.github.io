@@ -31,7 +31,7 @@ export function CopyEmail({ email, label, copied }: Props) {
   }
 
   return (
-    <a className="btn" href={`mailto:${email}`} onClick={copy} title={email}>
+    <a href={`mailto:${email}`} onClick={copy} title={email}>
       <span aria-live="polite">{done ? copied : label}</span>
     </a>
   );

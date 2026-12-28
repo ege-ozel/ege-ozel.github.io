@@ -14,3 +14,33 @@
 .wayfinder__menu a:hover, .wayfinder__menu a:focus-visible, .wayfinder__group > summary:hover { background: var(--surface-2); }
 .section, .hero, .arr, .card, .more__item { scroll-margin-top: 18px; }
 @media (max-width: 599px) { .quick { padding-top: 64px; } }
+
+/* Back to the top, on phones and tablets. The rail starts under the first screens, so the button
+   rides in from below, then stays put above the bottom edge. Desktops have the page map. */
+.to-top { display: none; }
+
+@media (max-width: 959px) {
+  .to-top {
+    position: absolute;
+    z-index: 20;
+    top: 180svh;
+    right: max(12px, env(safe-area-inset-right));
+    bottom: 0;
+    display: block;
+    pointer-events: none;
+  }
+
+  .to-top a {
+    position: sticky;
+    top: calc(100svh - 60px - env(safe-area-inset-bottom));
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-sm);
+    background: var(--surface);
+    color: var(--text);
+    pointer-events: auto;
+  }
+}

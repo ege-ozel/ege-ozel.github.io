@@ -6,8 +6,6 @@ export interface LightboxItem {
   title: string;
   /** A still picture instead of a video; the alt text describes it. */
   image?: { alt: string; width: number; height: number };
-  /** A portrait clip, such as a phone recording: the dialog takes the video's width. */
-  tall?: boolean;
 }
 
 interface Props {
@@ -34,7 +32,7 @@ export function Lightbox({ item, onClose, labels }: Props) {
   return (
     <dialog
       ref={dialog}
-      className={item?.image ? 'lightbox lightbox--image' : item?.tall ? 'lightbox lightbox--tall' : 'lightbox'}
+      className={item?.image ? 'lightbox lightbox--image' : 'lightbox'}
       aria-label={item?.title}
       onClose={() => {
         video.current?.pause();
@@ -59,7 +57,7 @@ export function Lightbox({ item, onClose, labels }: Props) {
               className="lightbox__image"
             />
           ) : (
-            <video ref={video} key={item.src} src={item.src} controls autoPlay muted playsInline className="lightbox__video" />
+            <video ref={video} key={item.src} src={item.src} controls autoPlay playsInline className="lightbox__video" />
           )}
           <p className="lightbox__title">{item.title}</p>
         </div>

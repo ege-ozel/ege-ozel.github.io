@@ -14,7 +14,7 @@ export function PageNav({ locale }: { locale: Locale }) {
   }, [current]);
 
   useEffect(() => {
-    const ids = ['top', 'hero', 'work', ...featuredProjects.map((p) => p.id), 'activity', 'more', ...moreProjects.map((p) => p.id), 'experience', 'education', 'contact'];
+    const ids = ['top', 'grocery', 'work', ...featuredProjects.map((p) => p.id), 'activity', 'more', ...moreProjects.map((p) => p.id), 'experience', 'education', 'contact'];
     const elements = ids.map((id) => document.getElementById(id)).filter((el): el is HTMLElement => !!el);
     let frame = 0;
     const update = () => {
@@ -65,7 +65,7 @@ export function PageNav({ locale }: { locale: Locale }) {
         if ((event.target as HTMLElement).closest('a') && menu.current) menu.current.open = false;
       }}>
         {item('top', t('nav.top'))}
-        {item('hero', 'Grocery')}
+        {item('grocery', 'Grocery')}
         <details className="wayfinder__group" open>
           <summary className={current === 'work' || featuredProjects.some((p) => p.id === current) ? 'is-current' : undefined}>{t('work.title')}</summary>
           {item('work', t('nav.overview'), true)}

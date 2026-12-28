@@ -1,11 +1,11 @@
 import type { LinkKind, Project } from '../types';
 
-/** Featured projects render in this order; `placement: 'more'` goes to the compact list. */
+/** Featured projects render in this order; `placement: 'more'` goes to the compact grid. */
 export const projects: Project[] = [
   {
     id: 'grocery',
     title: 'Grocery',
-    placement: 'featured',
+    placement: 'hero',
     device: 'mobile',
     accent: '#9BCB6B',
     status: 'live',
@@ -33,14 +33,7 @@ export const projects: Project[] = [
       },
     },
     tags: ['Preact', 'TypeScript', 'Tailwind CSS', 'Supabase', 'PostgreSQL', 'Vercel Functions'],
-    video: '/media/grocery.mp4',
-    poster: {
-      base: '/media/grocery',
-      alt: {
-        en: 'Grocery meal plan on a phone: daily macro rings for calories, protein, carbs, fat and fibre above the day’s meals.',
-        tr: 'Telefonda Grocery yemek planı: günün öğünlerinin üstünde kalori, protein, karbonhidrat, yağ ve lif için günlük makro halkaları.',
-      },
-    },
+    poster: null,
     links: [
       { kind: 'app', href: 'https://grocery-five-ecru.vercel.app' },
       { kind: 'code', href: 'https://github.com/ozan-ozel/grocery' },
@@ -62,14 +55,29 @@ export const projects: Project[] = [
       tr: 'Tek kişilik proje; VS Code Marketplace’te yayında.',
     },
     tags: ['TypeScript', 'VS Code Extension API', 'Node.js'],
-    video: '/media/wsm.mp4',
     poster: {
       base: '/media/wsm',
       alt: {
-        en: 'VS Code side bar with the extension’s usage bars for Claude and Codex and its sessions grouped by repo.',
-        tr: 'Eklentinin Claude ve Codex kullanım çubuklarını ve depoya göre gruplanmış oturumlarını gösteren VS Code kenar çubuğu.',
+        en: 'The extension’s usage panel in VS Code: five-hour, weekly and context bars for Claude and Codex.',
+        tr: 'VS Code’da eklentinin kullanım paneli: Claude ve Codex için beş saatlik, haftalık ve bağlam çubukları.',
       },
     },
+    shots: [
+      {
+        base: '/media/wsm-projects',
+        alt: {
+          en: 'Sessions grouped by project, each with its agent, context share and age.',
+          tr: 'Projeye göre gruplanmış oturumlar; her birinde ajan, bağlam oranı ve ne kadar önce kullanıldığı.',
+        },
+      },
+      {
+        base: '/media/wsm-status',
+        alt: {
+          en: 'Status bar with context, five-hour and weekly limits, and its tooltip.',
+          tr: 'Bağlam, beş saatlik ve haftalık sınırları gösteren durum çubuğu ve ipucu penceresi.',
+        },
+      },
+    ],
     links: [
       {
         kind: 'marketplace',
@@ -104,7 +112,6 @@ export const projects: Project[] = [
       },
     },
     tags: ['JavaScript', 'Electron', 'PWA', 'YouTube IFrame API', 'Spotify Web API'],
-    video: '/media/interval-timer.mp4',
     poster: {
       base: '/media/interval-timer',
       alt: {
@@ -148,14 +155,31 @@ export const projects: Project[] = [
       },
     },
     tags: ['Rust', 'Tauri 2', 'React', 'TypeScript', 'VST3', 'BLAKE3'],
-    video: '/media/trackmesh.mp4',
     poster: {
       base: '/media/trackmesh',
       alt: {
         en: 'TrackMesh panel over a DAW: project Neon Forest, connected to Studio B, with a Share current version button.',
-        tr: 'DAW üzerinde TrackMesh paneli: Neon Forest projesi, Studio B’ye bağlı, Mevcut sürümü paylaş düğmesiyle.',
+        tr: 'DAW üzerinde TrackMesh paneli: Neon Forest projesi, Studio B’ye bağlı, Share current version düğmesiyle.',
       },
     },
+    shots: [
+      {
+        base: '/media/trackmesh-review',
+        alt: {
+          en: 'The confirmation before a version is taken: files added, changed and removed, and the space they need.',
+          tr: 'Bir sürüm alınmadan önceki onay penceresi: eklenen, değişen ve silinen dosyalar ile gereken alan.',
+        },
+      },
+      {
+        base: '/media/trackmesh-link',
+        alt: {
+          en: 'A frame of the product film: two studios joined by a direct link.',
+          tr: 'Ürün filminden bir kare: doğrudan bağlantıyla birleşen iki stüdyo.',
+        },
+      },
+    ],
+    pictureNote: { en: 'Pictures from the product film, with example data.', tr: 'Görseller örnek verilerle hazırlanan ürün filminden.' },
+    film: '/media/trackmesh-film.mp4',
     links: [
       { kind: 'release', href: 'https://github.com/ege-ozel/trackmesh/releases/latest' },
       { kind: 'code', href: 'https://github.com/ege-ozel/trackmesh' },
@@ -191,14 +215,29 @@ export const projects: Project[] = [
       },
     },
     tags: ['TypeScript', 'Web Audio API', 'Canvas', 'Vite', 'PWA', 'Tauri 2'],
-    video: '/media/metronome.mp4',
     poster: {
       base: '/media/metronome',
       alt: {
-        en: 'Chronobeat in 4/4 at 120 BPM: a circular beat visualiser above the tempo dial.',
-        tr: '4/4 ve 120 BPM’de Chronobeat: tempo kadranının üstünde dairesel vuruş görselleştiricisi.',
+        en: 'Chronobeat playing in 4/4 at 120 BPM: a circular beat visualiser above the tempo dial.',
+        tr: '4/4 ve 120 BPM’de çalan Chronobeat: tempo kadranının üstünde dairesel vuruş görselleştiricisi.',
       },
     },
+    shots: [
+      {
+        base: '/media/metronome-poly',
+        alt: {
+          en: 'Polyrhythm view: a triangle and a square of beats sharing one bar.',
+          tr: 'Poliritim görünümü: aynı ölçüyü paylaşan üç ve dört vuruşlu iki şekil.',
+        },
+      },
+      {
+        base: '/media/metronome-dial',
+        alt: {
+          en: 'The tempo dial at 120 BPM with timer, tap tempo, time signature and sound buttons.',
+          tr: '120 BPM’de tempo kadranı; zamanlayıcı, tempo tutma, ölçü ve ses düğmeleriyle.',
+        },
+      },
+    ],
     links: [
       { kind: 'demo', href: 'https://ege-ozel.github.io/metronome/' },
       { kind: 'code', href: 'https://github.com/ege-ozel/metronome' },
@@ -234,7 +273,6 @@ export const projects: Project[] = [
       },
     },
     tags: ['Rust', 'Win32 API', 'Windows Shell'],
-    video: '/media/desktuk.mp4',
     poster: {
       base: '/media/desktuk',
       alt: {
@@ -257,7 +295,13 @@ export const projects: Project[] = [
     },
     myPart: { en: 'Solo project.', tr: 'Tek kişilik proje.' },
     tags: ['Tauri 2', 'JavaScript', 'PDF.js', 'Rust', 'Vitest'],
-    poster: null,
+    poster: {
+      base: '/media/pdf-reader',
+      alt: {
+        en: 'PDF Reader with a book open and the word “rabbit” found and highlighted.',
+        tr: 'Bir kitap açıkken “rabbit” sözcüğünü bulup vurgulayan PDF Reader.',
+      },
+    },
     links: [{ kind: 'code', href: 'https://github.com/ege-ozel/pdf-reader' }],
   },
   {
@@ -301,7 +345,13 @@ export const projects: Project[] = [
     },
     myPart: { en: 'Solo project.', tr: 'Tek kişilik proje.' },
     tags: ['Rust', 'Windows', 'OpenAI API'],
-    poster: null,
+    poster: {
+      base: '/media/voice-type',
+      alt: {
+        en: 'VoiceType’s microphone badge in four states: ready, listening, transcribing and pasted.',
+        tr: 'VoiceType’ın mikrofon rozeti dört durumda: hazır, dinliyor, yazıya döküyor ve yapıştırıldı.',
+      },
+    },
     links: [{ kind: 'code', href: 'https://github.com/ege-ozel/voice-type' }],
   },
   {
@@ -316,7 +366,13 @@ export const projects: Project[] = [
     },
     myPart: { en: 'Solo project: design and build.', tr: 'Tek kişilik proje: tasarım ve geliştirme.' },
     tags: ['HTML', 'CSS', 'JavaScript'],
-    poster: null,
+    poster: {
+      base: '/media/mert-ozkan',
+      alt: {
+        en: 'Concept site: a large serif name above a chart of interest rates, the dollar, inflation and unemployment.',
+        tr: 'Konsept site: büyük serifli bir adın altında faiz, dolar, enflasyon ve işsizlik grafiği.',
+      },
+    },
     links: [
       { kind: 'demo', href: 'https://ege-ozel.github.io/mert-ozkan/' },
       { kind: 'code', href: 'https://github.com/ege-ozel/mert-ozkan' },
@@ -325,7 +381,7 @@ export const projects: Project[] = [
   {
     id: 'trackmesh-film',
     title: 'TrackMesh product film',
-    placement: 'more',
+    placement: 'film',
     device: 'desktop',
     accent: '#7FDCB4',
     summary: {

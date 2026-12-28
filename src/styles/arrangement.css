@@ -1,4 +1,13 @@
-.arr { margin-bottom: var(--s-8); }
+/* First in the file: from 720px the names get a column, and that rule has to win. */
+.arr {
+  --label: 0px;
+  display: grid;
+  gap: var(--s-4);
+  margin: var(--s-4) 0 var(--s-8);
+  padding: var(--s-4);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
 
 .quick__words { display: block; margin: 0; font-size: var(--fs-display); font-weight: var(--fw-bold); line-height: var(--lh-display); letter-spacing: var(--tr-display); }
 .arr__filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
@@ -250,5 +259,3 @@
     height: 48px;
   }
 }
-
-.arr { --label: 0px; display: grid; gap: var(--s-4); margin-top: var(--s-4); padding: var(--s-4); border-radius: var(--r-lg); background: var(--surface); }

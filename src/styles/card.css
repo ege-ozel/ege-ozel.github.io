@@ -17,156 +17,55 @@
   border-color: var(--line-strong);
 }
 
-/* Hover is quiet, because it happens often: nothing moves or grows. The border firms up and the
-   preview plays. */
+/* Hover is quiet, because it happens often: nothing moves or grows, the border firms up. */
 @media (hover: hover) and (pointer: fine) {
   .card:hover {
     border-color: var(--line-strong);
   }
 }
 
-/* Media: one frame, poster, optional video. */
-.media {
-  position: relative;
-}
-
-.media__frame {
-  position: relative;
-  overflow: hidden;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r-md);
-  background: var(--surface-2);
-}
-
-.media__screen {
-  position: relative;
-  aspect-ratio: 16 / 10;
-  overflow: hidden;
-}
-
-.media--desktop .media__screen img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.media--mobile .media__screen {
+/* Real screens: the main one, two details under it. Text sits beside them on wide pages. */
+.card__media {
   display: grid;
-  place-items: center;
-  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-2);
+  align-content: start;
 }
 
-/* The phone: the bezel is the padding on a dark box, and the screen inside has its own, smaller
-   radius. A border with overflow clipping leaves a light fringe on the inner curve. Poster and clip
-   sit in the same grid cell, so the clip covers the poster exactly. */
-.media__phone {
-  display: grid;
-  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-  height: 88%;
-  min-height: 0;
-  aspect-ratio: 9 / 19.5;
-  padding: 6px;
-  border-radius: 24px;
-  background: #050608;
+.card__media > .screen:first-child {
+  grid-column: 1 / -1;
 }
 
-.media__phone > picture,
-.media__phone > .media__video {
-  grid-area: 1 / 1;
-  display: block;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  border-radius: 18px;
-}
-
-.media--mobile .media__screen img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.media__empty {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background-image:
-    linear-gradient(var(--line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--line) 1px, transparent 1px);
-  background-size: 24px 24px;
+.card__note {
+  grid-column: 1 / -1;
+  padding: 0 var(--s-2);
   color: var(--text-2);
   font-size: var(--fs-small);
 }
 
-.media__video {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  opacity: 0;
-  transition: opacity var(--t-base) var(--ease);
-}
-
-.media__phone > .media__video {
-  position: static;
-}
-
-.media__video.is-playing {
-  opacity: 1;
-}
-
-/* Playing: a bar at the top of the screen, under the address bar on desktop cards, tracks the
-   clip. Its faint track shows the whole length from the start, and it sits inset with round ends,
-   so it reads as a progress bar and not as the frame's edge. */
-.media__progress {
-  position: absolute;
-  top: var(--s-2);
-  right: var(--s-3);
-  left: var(--s-3);
-  z-index: 1;
-  height: 4px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: rgb(128 132 140 / 0.4);
-  opacity: 0;
-  transition: opacity var(--t-base) var(--ease);
-  pointer-events: none;
-}
-
-.media__progress-fill {
+.screen {
   display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: color-mix(in srgb, var(--accent-project) 80%, var(--text));
-  transform: scaleX(0);
-  transform-origin: left;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  cursor: zoom-in;
 }
 
-.media__frame[data-playing] .media__progress {
-  opacity: 1;
+.screen img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
 }
 
-/* A click on the clip pauses or resumes it (PreviewVideo.tsx). */
-.media__frame[data-toggle] {
-  cursor: pointer;
-}
-
-.preview-toggle {
-  position: absolute;
-  right: var(--s-3);
-  bottom: var(--s-3);
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 1px solid rgb(242 242 245 / 0.2);
-  border-radius: 50%;
-  background: rgb(13 15 18 / 0.85);
-  color: #f2f2f5;
-  cursor: pointer;
+@media (min-width: 960px) {
+  .card {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: var(--s-3);
+  }
 }
 
 /* Body */
@@ -294,30 +193,6 @@
 .notes dd {
   max-width: var(--measure);
   margin-top: 2px;
-  color: var(--text-2);
-  font-size: var(--fs-small);
-}
-
-/* No screenshot yet: a shorter frame instead of a large empty one. */
-.media__screen:has(.media__empty) {
-  aspect-ratio: 16 / 5;
-}
-
-/* Narrow screens: a taller frame, so the phone is large enough to read. It sits between the
-   progress bar and the watch button, which keeps its own row below the phone. */
-@media (max-width: 640px) {
-  .media--mobile .media__screen {
-    aspect-ratio: 2 / 3;
-    padding: 28px 0 68px;
-  }
-
-  .media__phone {
-    height: 100%;
-  }
-}
-
-.card__note {
-  margin-top: var(--s-2);
   color: var(--text-2);
   font-size: var(--fs-small);
 }

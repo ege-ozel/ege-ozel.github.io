@@ -12,22 +12,22 @@ export const hero: Hero = {
     {
       base: '/media/grocery-case/list',
       alt: {
-        en: 'Grocery shopping list on a phone: items filed under fruit and vegetables, dairy, eggs and poultry.',
-        tr: 'Telefonda Grocery alışveriş listesi: ürünler meyve ve sebze, süt ürünleri, yumurta ve kanatlı reyonlarına ayrılmış.',
+        en: 'Grocery shopping list on a phone: items filed under fruit and vegetables, dairy, poultry and fish.',
+        tr: 'Telefonda Grocery alışveriş listesi: ürünler meyve ve sebze, süt ürünleri, kanatlı ve balık reyonlarına ayrılmış.',
       },
     },
     {
       base: '/media/grocery-case/plan',
       alt: {
-        en: 'Grocery meal plan for Friday 23 October: daily totals for calories, protein, carbs, fat and fibre above the first meal.',
-        tr: '23 Ekim Cuma için Grocery yemek planı: ilk öğünün üstünde kalori, protein, karbonhidrat, yağ ve lif günlük toplamları.',
+        en: 'Grocery meal plan for Friday 23 October: the day’s calorie, protein, carb, fat and fibre targets above the first meal.',
+        tr: '23 Ekim Cuma için Grocery yemek planı: ilk öğünün üstünde günün kalori, protein, karbonhidrat, yağ ve lif hedefleri.',
       },
     },
     {
       base: '/media/grocery-case/suggestions',
       alt: {
-        en: 'Grocery evening suggestions: minced beef with rice, 763 kcal and 29 g protein, with buttons to add it to the list or the plan.',
-        tr: 'Grocery akşam önerileri: dana kıyma ve pirinç, 763 kcal ve 29 g protein; listeye ya da plana ekleme düğmeleriyle.',
+        en: 'Grocery evening suggestions: minced beef with rice, 763 kcal and 29 g protein, with buttons to add it to the list or log it as eaten.',
+        tr: 'Grocery akşam önerileri: dana kıyma ve pirinç, 763 kcal ve 29 g protein; listeye ekleme ve yedim düğmeleriyle.',
       },
     },
   ],

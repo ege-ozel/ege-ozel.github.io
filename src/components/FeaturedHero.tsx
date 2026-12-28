@@ -15,7 +15,7 @@ export function FeaturedHero({ locale }: { locale: Locale }) {
   const hint = `: ${project?.title ?? ''} (${t('link.newTab')})`;
 
   return (
-    <section id="hero" className="hero" aria-labelledby="hero-title">
+    <section id="grocery" className="hero" aria-labelledby="hero-title">
       <div className="hero__text">
         <h2 id="hero-title" className="hero__title">
           {hero.title[locale]}
@@ -31,26 +31,23 @@ export function FeaturedHero({ locale }: { locale: Locale }) {
               {t('link.case')}
             </a>
           </li>
-          {app && (
-            <li>
-              <ExternalLink className="btn" href={app.href} hint={hint}>
-                {t('link.app')}
-              </ExternalLink>
-            </li>
-          )}
-          {code && (
-            <li>
-              <ExternalLink className="btn" href={code.href} hint={hint}>
-                {t('link.code')}
-              </ExternalLink>
-            </li>
-          )}
         </ul>
-        {app && (
-          <p className="hero__note">
-            {t('link.app')}: {t('link.signIn')}
-          </p>
-        )}
+        <p className="hero__note">
+          {app && (
+            <>
+              <ExternalLink href={app.href} hint={hint}>
+                {t('link.app')}
+              </ExternalLink>{' '}
+              ({t('link.signIn')})
+            </>
+          )}
+          {app && code && ' · '}
+          {code && (
+            <ExternalLink href={code.href} hint={hint}>
+              {t('link.code')}
+            </ExternalLink>
+          )}
+        </p>
       </div>
       <HeroScreens shots={hero.shots} locale={locale} />
     </section>

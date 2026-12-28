@@ -19,6 +19,7 @@ import { pagePath } from '../pages';
 import type { Locale } from '../types';
 import { ExternalLink } from './ExternalLink';
 import { Icon } from './Icon';
+import { ToTop } from './ToTop';
 import { PageTop } from './PageTop';
 import { Shot } from './Shot';
 
@@ -41,7 +42,7 @@ export function GroceryCase({ locale }: { locale: Locale }) {
   const L = (text: Record<Locale, string>) => text[locale];
 
   return (
-    <div className="cs">
+    <div className="cs" id="top">
       <a className="skip" href="#case">
         {t('case.skip')}
       </a>
@@ -145,7 +146,7 @@ export function GroceryCase({ locale }: { locale: Locale }) {
             </article>
           ))}
           <div className="cs-more">
-            <ul className="cs-cards cs-cards--stack">
+            <ul className="cs-cards">
               {walkthrough.more.map((item) => (
                 <li key={item.title.en}>
                   <h3 className="cs-h3">{L(item.title)}</h3>
@@ -153,23 +154,6 @@ export function GroceryCase({ locale }: { locale: Locale }) {
                 </li>
               ))}
             </ul>
-            <figure className="cs-video">
-              <video
-                controls
-                playsInline
-                preload="none"
-                width={390}
-                height={844}
-                poster={walkthrough.video.poster}
-                aria-label={L(walkthrough.video.title)}
-              >
-                <source src={walkthrough.video.src} type="video/mp4" />
-                {t('case.noVideo')}
-              </video>
-              <figcaption>
-                <strong>{L(walkthrough.video.title)}.</strong> {L(walkthrough.video.caption)}
-              </figcaption>
-            </figure>
           </div>
         </section>
 
@@ -331,6 +315,7 @@ export function GroceryCase({ locale }: { locale: Locale }) {
         </a>
         <span>{t('footer.note')}</span>
       </footer>
+      <ToTop locale={locale} />
 
       {/* Every screen on the page, full height. The head script in index.html opens it from a
           screen and fills it; the picture is added only then. */}
@@ -373,7 +358,7 @@ function Wire({ label }: { label: string }) {
  */
 function Zoom({ shot, label, children }: { shot: { base: string }; label: string; children: ReactNode }) {
   return (
-    <a className="phone zoom" href={`${shot.base}-390.webp`}>
+    <a className="phone zoom" href={`${shot.base}-1170.webp`}>
       {children}
       <span className="sr-only"> ({label})</span>
     </a>

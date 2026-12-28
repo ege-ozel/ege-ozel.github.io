@@ -63,16 +63,16 @@ export const intro = {
     { label: { en: 'Status', tr: 'Durum' }, value: { en: 'Live, small-scale use', tr: 'Yayında, küçük ölçekte kullanımda' } },
   ],
   signIn: {
-    en: 'The live app needs a Google sign-in. Everything on this page is public: real screens and a screen recording with sample data.',
-    tr: 'Canlı uygulamaya Google ile giriş yapmak gerekiyor. Bu sayfada ise örnek verilerle hazırlanmış gerçek ekranları ve ekran kaydını giriş yapmadan inceleyebilirsiniz.',
+    en: 'The live app needs a Google sign-in. Everything on this page is public: real screens with sample data.',
+    tr: 'Canlı uygulamaya Google ile giriş yapmak gerekiyor. Bu sayfada ise örnek verilerle hazırlanmış gerçek ekranları giriş yapmadan inceleyebilirsiniz.',
   },
   shot: shot(
     'plan',
     {
-      en: 'Grocery meal plan for Friday 23 October: daily totals for calories, protein, carbs, fat and fibre above the first meal’s foods.',
-      tr: '23 Ekim Cuma için Grocery yemek planı: ilk öğünün yiyeceklerinin üstünde kalori, protein, karbonhidrat, yağ ve lif günlük toplamları.',
+      en: 'Grocery meal plan for Friday 23 October: the day’s calorie, protein, carb, fat and fibre targets above the first meal’s foods.',
+      tr: '23 Ekim Cuma için Grocery yemek planı: ilk öğünün yiyeceklerinin üstünde günün kalori, protein, karbonhidrat, yağ ve lif hedefleri.',
     },
-    { en: 'Meal plan with the day’s macro totals.', tr: 'Günün makro toplamlarıyla yemek planı.' },
+    { en: 'Meal plan with the day’s macro targets.', tr: 'Günün makro hedefleriyle yemek planı.' },
   ),
 };
 
@@ -96,8 +96,8 @@ export const problem = {
 
 export const walkthrough = {
   intro: {
-    en: 'The screens are stills from a real recording of the app with sample household data (October 2026). The interface is in Turkish; the captions translate it.',
-    tr: 'Ekranlar, uygulamanın örnek hane verisiyle yapılmış gerçek bir kaydından alınan karelerdir (Ekim 2026).',
+    en: 'The screens come from the real app, running with sample household data. The interface is in Turkish; the captions translate it.',
+    tr: 'Ekranlar, örnek hane verisiyle çalışan gerçek uygulamadan alındı.',
   },
   steps: [
     {
@@ -111,18 +111,18 @@ export const walkthrough = {
         shot(
           'list',
           {
-            en: 'Shopping list “Haftalık alışveriş” with 2 of 10 items done, grouped under fruit and vegetables, dairy, eggs and poultry.',
-            tr: '“Haftalık alışveriş” listesi, 10 üründen 2’si tamam; meyve ve sebze, süt ürünleri, yumurta ve kanatlı başlıklarında gruplanmış.',
+            en: 'Shopping list “Haftalık alışveriş” with 2 of 9 items done, grouped under fruit and vegetables, dairy, poultry, fish and grains.',
+            tr: '“Haftalık alışveriş” listesi, 9 üründen 2’si tamam; meyve ve sebze, süt ürünleri, kanatlı, balık ve tahıl başlıklarında gruplanmış.',
           },
           { en: 'Items filed into aisles automatically.', tr: 'Ürünler otomatik olarak reyonlara ayrılır.' },
         ),
         shot(
           'autocomplete',
           {
-            en: 'The add-item field open with a “most bought” list: milk, eggs, tomatoes, chicken breast, rice, broccoli.',
-            tr: 'Ürün ekleme alanı açık, “en çok alınan” listesiyle: süt, yumurta, domates, tavuk göğsü, pirinç, brokoli.',
+            en: 'Typing “mak” in the add-item field suggests pasta, corn pasta and wholewheat pasta from the food list.',
+            tr: 'Ürün ekleme alanına “mak” yazılınca besin listesinden makarna, mısır makarnası ve tam buğday makarna öneriliyor.',
           },
-          { en: 'Autocomplete from what the household buys most.', tr: 'Hanenin en çok aldıklarından otomatik tamamlama.' },
+          { en: 'Autocomplete while typing.', tr: 'Yazarken otomatik tamamlama.' },
         ),
       ],
     },
@@ -137,10 +137,10 @@ export const walkthrough = {
         shot(
           'plan',
           {
-            en: 'Meal plan for Friday 23 October: calories 2940, protein 101 g, carbohydrate 456 g, fat 90 g, fibre 41 g, then the first meal with eggs, white cheese and wholewheat bread.',
-            tr: '23 Ekim Cuma yemek planı: kalori 2940, protein 101 g, karbonhidrat 456 g, yağ 90 g, lif 41 g; ardından yumurta, beyaz peynir ve tam buğday ekmekli ilk öğün.',
+            en: 'Meal plan for Friday 23 October: targets of 2923 kcal, 100 g protein, 429 g carbohydrate, 90 g fat and 41 g fibre, each with the amount eaten and planned, then the first meal with oats and milk.',
+            tr: '23 Ekim Cuma yemek planı: 2923 kcal, 100 g protein, 429 g karbonhidrat, 90 g yağ ve 41 g lif hedefi, her birinde yenen ve planlanan miktar; ardından yulaf ezmesi ve sütlü ilk öğün.',
           },
-          { en: 'The day’s totals above each meal.', tr: 'Her öğünün üstünde günün toplamları.' },
+          { en: 'The day’s targets, with what is eaten and planned.', tr: 'Günün hedefleri, yenen ve planlananla birlikte.' },
         ),
         shot(
           'picker',
@@ -202,15 +202,6 @@ export const walkthrough = {
       },
     },
   ] satisfies Point[],
-  video: {
-    src: '/media/grocery.mp4',
-    poster: '/media/grocery-case/list-390.webp',
-    title: { en: 'The 15-second recording', tr: '15 saniyelik kayıt' },
-    caption: {
-      en: 'Real screen recording with sample data, no sound: the shopping list, then building a meal in the plan.',
-      tr: 'Örnek verilerle alınmış sessiz ekran kaydı: önce alışveriş listesi, ardından yemek planına bir öğün ekleniyor.',
-    },
-  },
 };
 
 export const architecture = {

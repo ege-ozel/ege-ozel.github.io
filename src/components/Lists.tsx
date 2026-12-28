@@ -3,32 +3,25 @@ import { moreProjects } from '../data/projects';
 import { createT } from '../i18n';
 import type { Locale } from '../types';
 import { ExternalLink } from './ExternalLink';
-import { linkLabel } from './ProjectCard';
-import { TryIt } from './TryIt';
+import { ProjectLinks } from './ProjectLinks';
+import { Screen } from './ProjectMedia';
 
 export function MoreWork({ locale }: { locale: Locale }) {
-  const t = createT(locale);
   return (
     <ul className="more">
       {moreProjects.map((project) => (
         <li key={project.id} id={project.id} className="more__item">
+          {project.poster && (
+            <Screen
+              poster={project.poster}
+              title={project.title}
+              locale={locale}
+              sizes="(min-width: 960px) 320px, (min-width: 600px) 45vw, 92vw"
+            />
+          )}
           <h3 className="more__title">{project.title}</h3>
           <p className="more__summary">{project.summary[locale]}</p>
-          <p className="more__tags">{project.tags.join(', ')}</p>
-          <ul className="links" aria-label={t('card.links')}>
-            {project.links.map((link) => (
-              <li key={link.href}>
-                <ExternalLink
-                  className="btn btn--small"
-                  href={link.href}
-                  hint={`: ${project.title} (${t('link.newTab')})`}
-                >
-                  {t(linkLabel[link.kind])}
-                </ExternalLink>
-              </li>
-            ))}
-          </ul>
-            <TryIt project={project} locale={locale} />
+          <ProjectLinks project={project} locale={locale} />
         </li>
       ))}
     </ul>
