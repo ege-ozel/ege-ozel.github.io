@@ -205,3 +205,42 @@ describe('Grocery case study', () => {
     expect(caseTr.html).toContain('href="/cv/ege-ozel-cv-tr.pdf"');
   });
 });
+
+describe('Workspace Agent Session Manager case study', () => {
+  const caseEn = renderPage('en', 'wsm');
+  const caseTr = renderPage('tr', 'wsm');
+
+  it('has its own title, description and one h1', () => {
+    expect(caseEn.title).toContain('Workspace Agent Session Manager');
+    expect(caseTr.title).toContain('Vaka çalışması');
+    for (const page of [caseEn, caseTr]) {
+      expect(page.description.length).toBeGreaterThan(80);
+      expect(page.description.length).toBeLessThan(260);
+      expect(page.html.match(/<h1\b/g)).toHaveLength(1);
+    }
+  });
+
+  it('tells the problem before the solution, each section with a heading', () => {
+    const ids = ['problem', 'demo', 'solution', 'hard', 'tradeoffs', 'status', 'contact'];
+    const positions = ids.map((id) => caseEn.html.indexOf(`<section id="${id}"`));
+    expect(positions.every((p) => p > 0)).toBe(true);
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+    for (const id of ids) expect(caseEn.html).toContain(`id="${id}-title"`);
+  });
+
+  it('plays the recording only on request and says the sessions are made up', () => {
+    const video = caseEn.html.match(/<video\b[^>]*>/)?.[0] ?? '';
+    expect(video).toContain('preload="none"');
+    expect(video).toContain('controls');
+    expect(video).not.toMatch(/autoplay/i);
+    expect(video).toMatch(/aria-label="[^"]{20,}"/);
+    expect(caseEn.html).toContain('made-up sessions');
+    expect(caseTr.html).toContain('uydurma oturumlar');
+  });
+
+  it('is linked from the project card in the page language', () => {
+    expect(renderPage('en').html).toContain('href="/projects/wsm/"');
+    expect(renderPage('tr').html).toContain('href="/tr/projects/wsm/"');
+    expect(caseEn.html).toMatch(/<a href="\/tr\/projects\/wsm\/" hrefLang="tr" lang="tr">TR<\/a>/);
+  });
+});

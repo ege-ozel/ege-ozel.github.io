@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import * as groceryCase from '../src/data/groceryCase';
+import * as wsmCase from '../src/data/wsmCase';
 import { hero } from '../src/data/hero';
 import { degrees, jobs, profile } from '../src/data/profile';
 import { featuredProjects, moreProjects, projects, shippedCount } from '../src/data/projects';
@@ -41,7 +42,7 @@ describe('project data', () => {
   });
 
   it('fills every English and Turkish string', () => {
-    const all = texts({ profile, jobs, degrees, projects, hero, groceryCase });
+    const all = texts({ profile, jobs, degrees, projects, hero, groceryCase, wsmCase });
     expect(all.length).toBeGreaterThan(150);
     for (const [path, text] of all) {
       expect(String(text.en).trim(), `${path}.en`).not.toBe('');
@@ -117,6 +118,10 @@ describe('hero and profile data', () => {
         for (const width of [390, 1170]) expect(existsSync(join('public', `${shot.base}-${width}.${ext}`)), shot.base).toBe(true);
       }
     }
+  });
+
+  it('has the WSM recording, its picture and its link preview', () => {
+    for (const file of [wsmCase.demo.video, wsmCase.demo.poster, '/og-wsm.png']) expect(existsSync(join('public', file)), file).toBe(true);
   });
 
   it('counts all 112 decisions from the register', () => {

@@ -46,6 +46,7 @@ export const projects: Project[] = [
     device: 'desktop',
     accent: '#A992FF',
     status: 'live',
+    caseStudy: 'wsm',
     summary: {
       en: 'A VS Code extension that lists Claude Code and Codex sessions for every folder of a workspace, with context and usage limits in the status bar.',
       tr: 'Claude Code ve Codex oturumlarını çalışma alanındaki her klasör için listeleyen, bağlam ve kullanım sınırlarını durum çubuğunda gösteren VS Code eklentisi.',

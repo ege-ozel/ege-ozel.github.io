@@ -40,7 +40,7 @@ export interface Project {
   film?: string;
   links: ProjectLink[];
   /** The project's own case-study page, if it has one. */
-  caseStudy?: 'grocery';
+  caseStudy?: 'grocery' | 'wsm';
 }
 
 /** A figure in the header, such as "2 years". */

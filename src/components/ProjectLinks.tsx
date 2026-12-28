@@ -1,5 +1,6 @@
 import { createT, type UiKey } from '../i18n';
 import { useLightbox } from '../lightbox';
+import { pagePath } from '../pages';
 import type { LinkKind, Locale, Project } from '../types';
 import { ExternalLink } from './ExternalLink';
 
@@ -12,7 +13,7 @@ const linkLabel: Record<LinkKind, UiKey> = {
   site: 'link.site',
 };
 
-/** One way in (the live app or the download), then the film and the code. */
+/** One way in (the live app or the download), then the case study, the film and the code. */
 export function ProjectLinks({ project, locale }: { project: Project; locale: Locale }) {
   const t = createT(locale);
   const openLightbox = useLightbox();
@@ -30,6 +31,14 @@ export function ProjectLinks({ project, locale }: { project: Project; locale: Lo
   return (
     <ul className="links" aria-label={t('card.links')}>
       {button(main, 'btn btn--small btn--primary')}
+      {project.caseStudy && (
+        <li>
+          <a className="btn btn--small" href={pagePath(project.caseStudy, locale)}>
+            {t('link.case')}
+            <span className="sr-only">: {title}</span>
+          </a>
+        </li>
+      )}
       {film && (
         <li>
           <a

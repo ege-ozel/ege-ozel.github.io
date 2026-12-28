@@ -1,6 +1,5 @@
 import {
   architecture,
-  contact,
   credits,
   decisionStatus,
   intro,
@@ -13,10 +12,10 @@ import {
   walkthrough,
 } from '../data/groceryCase';
 import type { ReactNode } from 'react';
-import { profile } from '../data/profile';
 import { createT } from '../i18n';
 import { pagePath } from '../pages';
 import type { Locale } from '../types';
+import { CaseContact, CaseFooter, Wire } from './CaseParts';
 import { ExternalLink } from './ExternalLink';
 import { Icon } from './Icon';
 import { ToTop } from './ToTop';
@@ -283,38 +282,11 @@ export function GroceryCase({ locale }: { locale: Locale }) {
 
         <section id="contact" className="cs-section cs-contact" aria-labelledby="contact-title" tabIndex={-1}>
           <Heading id="contact" locale={locale} />
-          <p className="cs-prose">{L(contact.body)}</p>
-          <ul className="actions">
-            <li>
-              <a className="btn btn--primary" href={`mailto:${profile.email}`}>
-                {t('link.email')}: {profile.email}
-              </a>
-            </li>
-            <li>
-              <ExternalLink className="btn" href={profile.linkedin} hint={newTab}>
-                {t('link.linkedin')}
-              </ExternalLink>
-            </li>
-            <li>
-              <ExternalLink className="btn" href={profile.github} hint={newTab}>
-                {t('link.github')}
-              </ExternalLink>
-            </li>
-            <li>
-              <a className="btn" href={profile.publicCv[locale]} type="application/pdf">
-                {t('link.cv')}
-              </a>
-            </li>
-          </ul>
+          <CaseContact locale={locale} />
         </section>
       </main>
 
-      <footer className="cs-footer">
-        <a href={pagePath('home', locale)}>
-          <Icon name="arrowLeft" /> {t('case.back')}
-        </a>
-        <span>{t('footer.note')}</span>
-      </footer>
+      <CaseFooter locale={locale} />
       <ToTop locale={locale} />
 
       {/* Every screen on the page, full height. The head script in index.html opens it from a
@@ -335,20 +307,6 @@ export function GroceryCase({ locale }: { locale: Locale }) {
         </button>
       </dialog>
     </div>
-  );
-}
-
-/** A connection in the architecture diagram: what it carries, a line with an arrowhead, and a light running along it. */
-function Wire({ label }: { label: string }) {
-  return (
-    <li className="cs-wire" aria-hidden="true">
-      <span className="cs-wire__label">{label}</span>
-      <span className="cs-wire__line">
-        <span className="cs-wire__track">
-          <span className="cs-wire__run" />
-        </span>
-      </span>
-    </li>
   );
 }
 

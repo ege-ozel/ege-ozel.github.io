@@ -31,5 +31,7 @@ describe('i18n', () => {
     expect(localePath('tr')).toBe('/tr/');
     expect(pagePath('grocery', 'en')).toBe('/projects/grocery/');
     expect(pagePath('grocery', 'tr')).toBe('/tr/projects/grocery/');
+    expect(pagePath('wsm', 'en')).toBe('/projects/wsm/');
+    expect(pagePath('wsm', 'tr')).toBe('/tr/projects/wsm/');
   });
 });
